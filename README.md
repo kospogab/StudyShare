@@ -10,7 +10,7 @@
 - Notifications
 - 404 page
 
-- Frontend:
+Frontend:
 - React
 - Vite
 - React Router
