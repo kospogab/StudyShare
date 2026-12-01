@@ -4,7 +4,6 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App.jsx";
 import { installAuthInterceptor } from "./utils/session";
 
-// log out automatically when the server says the session is not valid any more
 installAuthInterceptor();
 
 createRoot(document.getElementById("root")).render(

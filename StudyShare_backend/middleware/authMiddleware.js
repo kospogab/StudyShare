@@ -1,8 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
-// Checks the "Authorization: Bearer <token>" header and puts the logged-in user into req.user.
-// Every error answers 401 - the frontend then logs the user out and asks to log in again.
 const protect = async (req, res, next) => {
   try {
     let token;
@@ -14,7 +12,6 @@ const protect = async (req, res, next) => {
       token = req.headers.authorization.split(" ")[1];
     }
 
-    // "Bearer null" / "Bearer undefined" = the browser had no token saved
     if (!token || token === "null" || token === "undefined") {
       return res.status(401).json({
         message: "Not authorized, please log in",

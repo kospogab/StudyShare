@@ -5,7 +5,10 @@ import { API_URL } from "../config";
 import { useUniversities } from "../hooks/useUniversities";
 import { abbreviate } from "../data/universityAbbreviations";
 import { plural } from "../utils/counts";
-import { simplify } from "../utils/text";
+import { simplify, photoCreditText } from "../utils/text";
+import UniversityLogo from "../components/UniversityLogo";
+import ConfirmModal from "../components/modals/ConfirmModal";
+import { MAX_EXTRA_UNIVERSITIES, emptyStudyPlace, normalizeStudyPlaces } from "../utils/studyPlaces";
 
 const PAGE_SIZE = 24;
 
@@ -29,6 +32,7 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
   const [sort, setSort] = useState("students");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [savingName, setSavingName] = useState(null);
+  const [pendingName, setPendingName] = useState(null);
 
   const voivodeships = useMemo(
     () =>
@@ -52,7 +56,6 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
       return text.includes(search);
     });
 
-    // best matches first: exact short name ("UJ"), then names starting with the query
     const rank = (university) => {
       if (!search) return 0;
       if (simplify(abbreviate(university.name)) === search) return 0;
@@ -70,20 +73,37 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
 
   const visible = filtered.slice(0, visibleCount);
 
+  const extraUniversities = normalizeStudyPlaces(user?.extraUniversities);
+  const canAddExtra = extraUniversities.length < MAX_EXTRA_UNIVERSITIES;
   const isMine = (name) => Boolean(user?.university) && simplify(user.university) === simplify(name);
+  const isExtra = (name) => extraUniversities.some((place) => simplify(place.name) === simplify(name));
 
-  // any filter change starts the list from the top again
   const withReset = (setter) => (value) => {
     setter(value);
     setVisibleCount(PAGE_SIZE);
   };
 
-  const chooseUniversity = async (name) => {
+  const requestUniversity = (name) => {
     if (!user) {
       onRequireLogin();
       return;
     }
 
+    if (user.university) {
+      setPendingName(name);
+      return;
+    }
+
+    saveUniversity(name, "main");
+  };
+
+  const confirmPending = (mode) => {
+    const name = pendingName;
+    setPendingName(null);
+    saveUniversity(name, mode);
+  };
+
+  const saveUniversity = async (name, mode) => {
     setSavingName(name);
 
     try {
@@ -93,7 +113,9 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${localStorage.getItem("studyshare_token")}`,
         },
-        body: JSON.stringify({ university: name }),
+        body: JSON.stringify(
+          mode === "extra" ? { extraUniversities: [...extraUniversities, emptyStudyPlace(name)] } : { university: name },
+        ),
       });
       const data = await response.json();
 
@@ -104,8 +126,8 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
 
       setUser(data.user);
       localStorage.setItem("studyshare_user", JSON.stringify(data.user));
-      reload(); // refresh student counters
-      showToast(`${name} is now your university!`);
+      reload();
+      showToast(mode === "extra" ? `${name} added to your universities!` : `${name} is now your university!`);
     } catch {
       showToast("Server connection error. Check if backend is running.", "error");
     } finally {
@@ -214,15 +236,20 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
           {visible.map((university) => (
             <article
               key={university.id}
-              className={`university-card ${isMine(university.name) ? "is-mine" : ""}`}
+              className={`university-card ${isMine(university.name) || isExtra(university.name) ? "is-mine" : ""}`}
             >
               <div className="university-card-top">
-                <span className="university-badge">{abbreviate(university.name)}</span>
+                <UniversityLogo university={university} />
 
                 <div className="university-tags">
                   {isMine(university.name) && (
                     <span className="university-mine-label">
                       <FiCheck /> Your university
+                    </span>
+                  )}
+                  {isExtra(university.name) && (
+                    <span className="university-mine-label">
+                      <FiCheck /> You study here
                     </span>
                   )}
                   {university.kind && (
@@ -248,6 +275,18 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
                 {university.type && <span>{TYPE_LABELS[university.type]}</span>}
               </div>
 
+              {!university.logo && university.photo && university.photoCredit && (
+                <a
+                  className="university-photo-credit"
+                  href={university.photoCredit.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={photoCreditText(university.photoCredit)}
+                >
+                  Photo: {university.photoCredit.author} · {university.photoCredit.license}
+                </a>
+              )}
+
               <div className="university-actions">
                 <button
                   type="button"
@@ -257,12 +296,12 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
                   Browse posts
                 </button>
 
-                {!isMine(university.name) && (
+                {!isMine(university.name) && !isExtra(university.name) && (
                   <button
                     type="button"
                     className="university-secondary-btn"
                     disabled={savingName === university.name}
-                    onClick={() => chooseUniversity(university.name)}
+                    onClick={() => requestUniversity(university.name)}
                   >
                     {savingName === university.name ? "Saving..." : "I study here"}
                   </button>
@@ -301,6 +340,23 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
         (Ministry of Science and Higher Education)
         {lastUpdate && `, updated ${new Date(lastUpdate).toLocaleDateString("en-GB")}`}.
       </p>
+
+      {pendingName && (
+        <ConfirmModal
+          title={canAddExtra ? "Add another university?" : "Change main university?"}
+          message={
+            canAddExtra
+              ? `You already study at ${user.university}. Add ${pendingName} as another university, or make it your main one instead?`
+              : `You already have ${MAX_EXTRA_UNIVERSITIES + 1} universities. Are you sure you want ${pendingName} to replace ${user.university} as your main university?`
+          }
+          confirmLabel={canAddExtra ? "Add" : "Change"}
+          confirmClassName="confirm-logout-btn"
+          secondaryLabel={canAddExtra ? "Make it main" : undefined}
+          onSecondary={() => confirmPending("main")}
+          onCancel={() => setPendingName(null)}
+          onConfirm={() => confirmPending(canAddExtra ? "extra" : "main")}
+        />
+      )}
     </section>
   );
 }

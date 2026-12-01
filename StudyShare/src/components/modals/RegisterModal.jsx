@@ -1,3 +1,5 @@
+import EmailField from "../EmailField";
+
 function RegisterModal({
   setActiveModal,
   setAuthErrorMessage,
@@ -33,16 +35,14 @@ function RegisterModal({
           />
 
           <label>Email</label>
-          <input
-            type="email"
-            placeholder="student@example.com"
+          <EmailField
             value={registerData.email}
-            onChange={(event) => {
+            onChange={(email) => {
               setAuthErrorMessage("");
 
               setRegisterData({
                 ...registerData,
-                email: event.target.value,
+                email,
               });
             }}
           />

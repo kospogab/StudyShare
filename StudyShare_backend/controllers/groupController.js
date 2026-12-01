@@ -2,6 +2,11 @@ const crypto = require("crypto");
 const Group = require("../models/Group");
 const GroupPost = require("../models/GroupPost");
 const path = require("path");
+const {
+  findUniversityGroups,
+  canJoinUniversityGroup,
+  universitiesOf,
+} = require("../services/universityGroups");
 
 const createGroup = async (req, res) => {
   try {
@@ -85,8 +90,9 @@ const getPublicGroups = async (req, res) => {
   try {
     const groups = await Group.find({
       privacy: "public",
+      university: null,
     })
-      .populate("owner", "fullName avatar")
+      .populate("owner", "fullName avatar role")
       .populate("members", "fullName avatar")
       .sort({ createdAt: -1 });
 
@@ -94,6 +100,20 @@ const getPublicGroups = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       message: "Server error while loading public groups",
+      error: error.message,
+    });
+  }
+};
+
+const getMyUniversityGroups = async (req, res) => {
+  try {
+    const groups = await findUniversityGroups(universitiesOf(req.user));
+    await Group.populate(groups, { path: "owner", select: "fullName avatar role" });
+
+    return res.status(200).json({ groups });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error while loading university group",
       error: error.message,
     });
   }
@@ -157,7 +177,12 @@ const deleteGroup = async (req, res) => {
       });
     }
 
-    // remove the group's posts too, otherwise they stay in the database forever
+    if (group.university) {
+      return res.status(400).json({
+        message: "Official university groups cannot be deleted",
+      });
+    }
+
     await GroupPost.deleteMany({ group: groupId });
     await Group.findByIdAndDelete(groupId);
 
@@ -288,7 +313,7 @@ const getGroupById = async (req, res) => {
     const groupId = req.params.id;
 
     const group = await Group.findById(groupId)
-      .populate("owner", "fullName email avatar university fieldOfStudy")
+      .populate("owner", "fullName avatar university fieldOfStudy role")
       .populate("members", "fullName email avatar university fieldOfStudy");
 
     if (!group) {
@@ -307,7 +332,10 @@ const getGroupById = async (req, res) => {
       });
     }
 
-    return res.status(200).json(group);
+    const canJoin =
+      group.privacy === "public" && !isMember && (await canJoinUniversityGroup(req.user, group));
+
+    return res.status(200).json({ ...group.toObject(), canJoin });
   } catch (error) {
     return res.status(500).json({
       message: "Server error while loading group",
@@ -618,7 +646,6 @@ const toggleGroupPostLike = async (req, res) => {
       post.likedBy.push(req.user._id);
     }
 
-    // the number of likes is always the number of people who liked
     post.likes = post.likedBy.length;
 
     await post.save();
@@ -1009,7 +1036,6 @@ const declineGroupInvite = async (req, res) => {
   }
 };
 
-// Join a public group directly (no invite needed)
 const joinPublicGroup = async (req, res) => {
   try {
     const group = await Group.findById(req.params.id);
@@ -1017,6 +1043,12 @@ const joinPublicGroup = async (req, res) => {
     if (!group || group.privacy !== "public") {
       return res.status(404).json({
         message: "Public group not found",
+      });
+    }
+
+    if (!(await canJoinUniversityGroup(req.user, group))) {
+      return res.status(403).json({
+        message: "Add this university to your profile to join its group",
       });
     }
 
@@ -1049,6 +1081,7 @@ module.exports = {
   createGroup,
   getMyGroups,
   getPublicGroups,
+  getMyUniversityGroups,
   joinPublicGroup,
   joinGroupByInvite,
   deleteGroup,

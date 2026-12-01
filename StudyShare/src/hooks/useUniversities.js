@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_URL } from "../config";
 
-// The list is the same for every page, so it is downloaded once and kept in memory.
 let cache = null;
 let pending = null;
 
@@ -20,7 +19,6 @@ const loadUniversities = () => {
   return pending;
 };
 
-// Universities from the official register (RAD-on) + number of StudyShare students.
 export function useUniversities() {
   const [data, setData] = useState(cache);
   const [error, setError] = useState(false);

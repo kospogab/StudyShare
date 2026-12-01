@@ -1,4 +1,3 @@
-// Small notification at the bottom of the screen ("Post created successfully!" etc.)
 function Toast({ message, type = "success" }) {
   if (!message) return null;
 

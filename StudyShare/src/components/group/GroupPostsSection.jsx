@@ -8,6 +8,7 @@ function GroupPostsSection({
   setGroupPostModalOpen,
   setGroupCommentsPost,
   isOwner,
+  canPost = true,
   handleDeleteGroupPost,
   handleLikeGroupPost,
   handleDownloadGroupPostFile,
@@ -17,13 +18,15 @@ function GroupPostsSection({
       <div className="group-members-title-row">
         <h2>Group posts</h2>
 
-        <button
-          type="button"
-          className="add-members-btn"
-          onClick={() => setGroupPostModalOpen(true)}
-        >
-          Create post
-        </button>
+        {canPost && (
+          <button
+            type="button"
+            className="add-members-btn"
+            onClick={() => setGroupPostModalOpen(true)}
+          >
+            Create post
+          </button>
+        )}
       </div>
 
       {groupPosts.length > 0 ? (

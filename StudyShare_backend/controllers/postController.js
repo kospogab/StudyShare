@@ -2,8 +2,6 @@ const Post = require("../models/Post");
 const User = require("../models/User");
 const path = require("path");
 
-// commentsCount = top-level comments + all their replies
-// (the same number the user sees in the comments window)
 const recountComments = (postId) =>
   Post.updateOne({ _id: postId }, [
     {
@@ -24,7 +22,7 @@ const recountComments = (postId) =>
         },
       },
     },
-  ], { updatePipeline: true }); // array = aggregation pipeline update
+  ], { updatePipeline: true });
 
 const downloadPostFile = async (req, res) => {
   try {

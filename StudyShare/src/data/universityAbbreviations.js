@@ -1,6 +1,3 @@
-// Well-known short names of Polish universities (keys = official names from the RAD-on register).
-// Used for the badge on the Universities page and for search ("PW", "AGH", "UJ"...).
-// Universities not listed here get initials made from their name.
 export const UNIVERSITY_ABBREVIATIONS = {
   "Uniwersytet Warszawski": "UW",
   "Politechnika Warszawska": "PW",
@@ -61,7 +58,6 @@ export const UNIVERSITY_ABBREVIATIONS = {
 
 const SMALL_WORDS = new Set(["w", "we", "im.", "i", "z", "na", "ze", "o", "-"]);
 
-// "Akademia Ateneum w Gdańsku" -> "AA"
 export const abbreviate = (name = "") =>
   UNIVERSITY_ABBREVIATIONS[name] ||
   name

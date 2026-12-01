@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { FiBookOpen, FiBell, FiMoon, FiSun } from "react-icons/fi";
+import { FiBell, FiMoon, FiSun } from "react-icons/fi";
+import LogoMark from "./LogoMark";
 import { API_URL } from "../config";
 
 function Header({
@@ -23,7 +24,7 @@ function Header({
     <header className="header">
       <NavLink to="/" className="logo">
         <div className="logo-icon">
-          <FiBookOpen />
+          <LogoMark />
         </div>
 
         <span className="logo-text">StudyShare</span>

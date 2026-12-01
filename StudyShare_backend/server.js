@@ -9,11 +9,21 @@ const postRoutes = require("./routes/postRoutes");
 const groupRoutes = require("./routes/groupRoutes");
 const universityRoutes = require("./routes/universityRoutes");
 const { importUniversitiesIfEmpty } = require("./services/universityImport");
+const { importLogosIfMissing } = require("./services/universityLogos");
+const { importPhotosIfMissing } = require("./services/universityPhotos");
+const { startWeeklyRefresh } = require("./services/universityRefresh");
+const { ensureUniversityGroupsOnStart } = require("./services/universityGroups");
+const { migrateExtraUniversities } = require("./services/userMigrations");
 
 dotenv.config();
 
-// after connecting: on an empty database download the list of universities
-connectDB().then(importUniversitiesIfEmpty);
+connectDB()
+  .then(migrateExtraUniversities)
+  .then(importUniversitiesIfEmpty)
+  .then(importLogosIfMissing)
+  .then(importPhotosIfMissing)
+  .then(ensureUniversityGroupsOnStart)
+  .then(startWeeklyRefresh);
 
 const app = express();
 
@@ -26,6 +36,9 @@ app.use(
 
 app.use(express.json());
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+app.use("/logos", express.static(path.join(__dirname, "public", "logos")));
+app.use("/photos", express.static(path.join(__dirname, "public", "photos")));
+app.use("/brand", express.static(path.join(__dirname, "public", "brand")));
 
 app.get("/", (req, res) => {
   res.json({

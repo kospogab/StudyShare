@@ -3,11 +3,10 @@ import { FiX, FiChevronDown } from "react-icons/fi";
 import { useUniversities } from "../hooks/useUniversities";
 import { abbreviate } from "../data/universityAbbreviations";
 import { simplify } from "../utils/text";
+import UniversityLogo from "./UniversityLogo";
 
 const MAX_RESULTS = 8;
 
-// Search field with a dropdown of official Polish universities.
-// The value can only be a university from the list (or empty) - free text is not saved.
 function UniversityPicker({ value, onChange, placeholder = "Search your university...", className = "" }) {
   const { universities, loading } = useUniversities();
   const [query, setQuery] = useState("");
@@ -60,7 +59,7 @@ function UniversityPicker({ value, onChange, placeholder = "Search your universi
       event.preventDefault();
       setActiveIndex((index) => Math.max(index - 1, 0));
     } else if (event.key === "Enter") {
-      event.preventDefault(); // don't submit the form with unfinished text
+      event.preventDefault();
       if (matches[activeIndex]) select(matches[activeIndex]);
     } else if (event.key === "Escape") {
       setOpen(false);
@@ -78,7 +77,6 @@ function UniversityPicker({ value, onChange, placeholder = "Search your universi
         aria-autocomplete="list"
         autoComplete="off"
         placeholder={value && open ? value : placeholder}
-        // while the list is open the field shows what is typed, otherwise the chosen university
         value={open ? query : value}
         onFocus={openList}
         onChange={(event) => {
@@ -117,16 +115,18 @@ function UniversityPicker({ value, onChange, placeholder = "Search your universi
               role="option"
               aria-selected={index === activeIndex}
               className={index === activeIndex ? "active" : ""}
-              // mousedown (not click) so the choice happens before the field loses focus
               onMouseDown={(event) => {
                 event.preventDefault();
                 select(university);
               }}
               onMouseEnter={() => setActiveIndex(index)}
             >
-              <span className="uni-picker-name">{university.name}</span>
-              <span className="uni-picker-city">
-                {abbreviate(university.name)} · {university.city}
+              <UniversityLogo university={university} size="small" />
+              <span className="uni-picker-text">
+                <span className="uni-picker-name">{university.name}</span>
+                <span className="uni-picker-city">
+                  {abbreviate(university.name)} · {university.city}
+                </span>
               </span>
             </li>
           ))}

@@ -9,6 +9,7 @@ import EditGroupModal from "../components/profile/EditGroupModal";
 import GroupActionModal from "../components/profile/GroupActionModal";
 import DeleteAccountModal from "../components/profile/DeleteAccountModal";
 import ConfirmModal from "../components/modals/ConfirmModal";
+import { normalizeStudyPlaces } from "../utils/studyPlaces";
 
 function ProfilePage({
   user,
@@ -22,6 +23,7 @@ function ProfilePage({
   const [profileData, setProfileData] = useState({
     fullName: user?.fullName || "",
     university: user?.university || "",
+    extraUniversities: normalizeStudyPlaces(user?.extraUniversities),
     fieldOfStudy: user?.fieldOfStudy || "",
     specialization: user?.specialization || "",
     studyYear: user?.studyYear || "",
@@ -399,14 +401,13 @@ function ProfilePage({
       setFriendRequestsSent(data.friendRequestsSent || []);
 
       showToast("Friend request accepted!", "success");
-      refreshNotifications?.(); // keep the bell counter in sync
+      refreshNotifications?.();
     } catch (error) {
       console.error(error);
       showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
-  // the "Remove" button only opens the confirmation window
   const handleRemoveFriend = (friendId) => setConfirmRemoveFriendId(friendId);
 
   const removeFriend = async (friendId) => {
@@ -469,7 +470,7 @@ function ProfilePage({
       setFriendRequestsSent(data.friendRequestsSent || []);
 
       showToast("Friend request declined.", "success");
-      refreshNotifications?.(); // keep the bell counter in sync
+      refreshNotifications?.();
     } catch (error) {
       console.error(error);
       showToast("Server connection error. Check if backend is running.", "error");
@@ -512,6 +513,12 @@ function ProfilePage({
 
       formData.append("fullName", profileData.fullName);
       formData.append("university", profileData.university);
+      formData.append(
+        "extraUniversities",
+        JSON.stringify(
+          profileData.university ? profileData.extraUniversities.filter((place) => place.name) : [],
+        ),
+      );
       formData.append("fieldOfStudy", profileData.fieldOfStudy);
       formData.append("specialization", profileData.specialization);
       formData.append("studyYear", profileData.studyYear);
@@ -542,6 +549,7 @@ function ProfilePage({
         ...prevData,
         fullName: data.user.fullName || "",
         university: data.user.university || "",
+        extraUniversities: normalizeStudyPlaces(data.user.extraUniversities),
         fieldOfStudy: data.user.fieldOfStudy || "",
         specialization: data.user.specialization || "",
         studyYear: data.user.studyYear || "",
@@ -690,7 +698,7 @@ function ProfilePage({
       }
 
       showToast("Group invite accepted!");
-      refreshNotifications?.(); // keep the bell counter in sync
+      refreshNotifications?.();
     } catch (error) {
       console.error(error);
       showToast("Server connection error. Check if backend is running.", "error");
@@ -723,7 +731,7 @@ function ProfilePage({
       );
 
       showToast("Group invite declined.");
-      refreshNotifications?.(); // keep the bell counter in sync
+      refreshNotifications?.();
     } catch (error) {
       console.error(error);
       showToast("Server connection error. Check if backend is running.", "error");

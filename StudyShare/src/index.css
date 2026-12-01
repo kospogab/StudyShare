@@ -1,44 +1,42 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Rye&display=swap");
 
-/* ===== Theme colors =====
-   Light theme is the default. Dark theme is enabled by
-   <html data-theme="dark"> (see src/hooks/useTheme.js). */
 :root {
   color-scheme: light;
-  --bg: #ffffff; /* page background */
-  --surface: #ffffff; /* cards, modals, inputs */
-  --surface-muted: #f1f5f9; /* muted blocks */
-  --surface-muted-strong: #e2e8f0; /* stronger muted blocks */
-  --surface-tint: #f8fbff; /* very light blue blocks */
-  --text: #000000; /* main text */
-  --text-secondary: #1f2937; /* secondary dark text */
-  --text-muted: #526072; /* muted text */
-  --text-subtle: #7d8590; /* hints */
-  --on-accent: #ffffff; /* text on blue/red buttons */
-  --border: #d8e3f3; /* bluish border */
-  --border-neutral: #d9d9d9; /* grey border */
-  --border-soft: #e5e7eb; /* light border */
-  --border-strong: #526072; /* strong border */
-  --accent: #0065ff; /* brand blue (backgrounds, borders) */
-  --accent-text: #0065ff; /* brand blue text */
-  --accent-hover: #0057dc; /* brand blue hover */
-  --accent-light: #4f8dff; /* lighter blue */
-  --accent-soft: #eaf2ff; /* light blue background */
-  --accent-border: #d8e7ff; /* light blue border */
-  --danger: #ef4444; /* red */
-  --danger-strong: #dc2626; /* red button hover */
-  --danger-text: #991b1b; /* dark red text */
-  --danger-soft: #fef2f2; /* light red background */
-  --danger-border: #fecaca; /* light red border */
-  --warning: #f97316; /* orange */
-  --warning-strong: #ea580c; /* orange background */
-  --warning-soft: #fff7ed; /* light orange background */
-  --success: #16a34a; /* green background */
-  --success-text: #159b2f; /* green text */
-  --success-soft: #dff8dd; /* light green background */
-  --scrollbar: #cbd5e1; /* scrollbar thumb */
-  --scrollbar-hover: #94a3b8; /* scrollbar thumb hover */
-  --shadow-rgb: 15, 23, 42; /* shadow color (used as rgba(var(--shadow-rgb), a)) */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --surface-muted-strong: #e2e8f0;
+  --surface-tint: #f8fbff;
+  --text: #000000;
+  --text-secondary: #1f2937;
+  --text-muted: #526072;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23526072' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --text-subtle: #7d8590;
+  --on-accent: #ffffff;
+  --border: #d8e3f3;
+  --border-neutral: #d9d9d9;
+  --border-soft: #e5e7eb;
+  --border-strong: #526072;
+  --accent: #0065ff;
+  --accent-text: #0065ff;
+  --accent-hover: #0057dc;
+  --accent-light: #4f8dff;
+  --accent-soft: #eaf2ff;
+  --accent-border: #d8e7ff;
+  --danger: #ef4444;
+  --danger-strong: #dc2626;
+  --danger-text: #991b1b;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+  --warning: #f97316;
+  --warning-strong: #ea580c;
+  --warning-soft: #fff7ed;
+  --success: #16a34a;
+  --success-text: #159b2f;
+  --success-soft: #dff8dd;
+  --scrollbar: #cbd5e1;
+  --scrollbar-hover: #94a3b8;
+  --shadow-rgb: 15, 23, 42;
 }
 
 [data-theme="dark"] {
@@ -51,6 +49,7 @@
   --text: #e6edf3;
   --text-secondary: #c9d1d9;
   --text-muted: #9aa4b2;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa4b2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --text-subtle: #8b949e;
   --on-accent: #ffffff;
   --border: #2a3444;
@@ -90,7 +89,6 @@ body {
   color: var(--text);
 }
 
-/* added for ~0.3s by useTheme when the user switches light/dark */
 html.theme-switching,
 html.theme-switching *,
 html.theme-switching *::before,
@@ -108,7 +106,6 @@ a {
   text-decoration: none;
 }
 
-/* inputs without their own styles follow the theme (zero specificity, so any class rule wins) */
 :where(input, textarea, select) {
   color: var(--text);
   background-color: var(--surface);
@@ -143,13 +140,16 @@ a {
 
 .nav {
   display: flex;
-  align-items: center;
+  align-self: stretch;
+  align-items: stretch;
   gap: 62px;
   margin-left: 210px;
 }
 
 .nav-link {
   position: relative;
+  display: flex;
+  align-items: center;
   border: none;
   background: transparent;
   padding: 0;
@@ -169,7 +169,7 @@ a {
   position: absolute;
   left: -10px;
   right: -10px;
-  bottom: -37px;
+  bottom: -1px;
   height: 4px;
   border-radius: 10px;
   background: var(--accent);
@@ -228,7 +228,6 @@ a {
   height: 26px;
   border-radius: 50%;
   border: 1px solid var(--border-neutral);
-  /* Polish flag: fixed colors, the same in light and dark theme */
   background: linear-gradient(to bottom, #ffffff 50%, #dc143c 50%);
   flex-shrink: 0;
 }
@@ -1132,9 +1131,6 @@ a {
   font-size: 14px;
 }
 
-.create-post-modal {
-  width: 520px;
-}
 
 .auth-modal textarea {
   min-height: 120px;
@@ -1364,67 +1360,48 @@ a {
   color: var(--on-accent);
 }
 
-.confirm-delete-btn:hover {
+.confirm-delete-btn:hover:not(:disabled) {
   background: var(--danger-strong);
 }
 
-.custom-select {
-  position: relative;
-  margin-bottom: 18px;
+.confirm-delete-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-.custom-select-btn {
+.confirm-type-label {
+  display: block;
+  margin: 20px 0 8px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.confirm-type-label strong {
+  color: var(--danger);
+}
+
+.confirm-type-input {
   width: 100%;
-  height: 48px;
+  height: 46px;
   padding: 0 14px;
   border: 1px solid var(--border-neutral);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--surface);
   color: var(--text);
+  font: inherit;
   font-size: 15px;
-  font-family: inherit;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
 }
 
-.custom-select-btn:focus {
-  border-color: var(--accent);
+.confirm-type-input:focus {
   outline: none;
+  border-color: var(--danger);
 }
 
-.custom-select-menu {
-  position: absolute;
-  top: 56px;
-  left: 0;
-  right: 0;
-  padding: 8px;
-  border: 1px solid var(--border-neutral);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: 0 18px 45px rgba(var(--shadow-rgb), 0.16);
-  z-index: 20;
-}
 
-.custom-select-menu button {
-  width: 100%;
-  height: 42px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text);
-  font-size: 15px;
-  font-family: inherit;
-  text-align: left;
-  padding: 0 12px;
-  cursor: pointer;
-}
 
-.custom-select-menu button:hover {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
+
+
+
 
 .file-upload-box {
   cursor: pointer;
@@ -2450,6 +2427,7 @@ a {
 .add-members-btn:hover {
   background: var(--accent-hover);
 }
+
 .group-posts-section {
   margin-top: 36px;
 }
@@ -2891,10 +2869,25 @@ a {
   box-shadow: 0 10px 24px rgba(0, 101, 255, 0.22);
 }
 
-.logo-icon svg {
-  width: 21px;
-  height: 21px;
-  stroke-width: 2.4;
+.logo-mark {
+  width: 28px;
+  height: 28px;
+  transition: transform 0.25s ease;
+}
+
+.logo-mark-cap {
+  fill: var(--accent);
+}
+
+.logo-mark-tassel {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.logo:hover .logo-mark {
+  transform: rotate(-8deg) scale(1.06);
 }
 
 .logo-text {
@@ -3121,3 +3114,33 @@ a {
   background: var(--accent-hover);
 }
 
+
+.auth-modal input.input-invalid {
+  border-color: var(--danger);
+}
+
+.auth-modal input:has(+ .field-hint) {
+  margin-bottom: 6px;
+}
+
+.auth-modal .field-hint {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.auth-modal .field-hint--error {
+  color: var(--danger);
+}
+
+.auth-modal .field-hint button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -3,7 +3,6 @@ import CommentItem from "./CommentItem";
 import CommentComposer from "./CommentComposer";
 import { isSameAuthor } from "./commentUtils";
 
-// A top-level comment with its replies and the reply input.
 function CommentThread({
   comment,
   grouped,
@@ -18,7 +17,6 @@ function CommentThread({
 }) {
   const replies = comment.replies || [];
   const [showReplies, setShowReplies] = useState(false);
-  // text the reply field starts with ("@Name "), null = reply field closed
   const [replyDraft, setReplyDraft] = useState(null);
 
   const startReply = (target) => {

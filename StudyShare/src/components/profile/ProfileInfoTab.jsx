@@ -1,5 +1,7 @@
 import { API_URL } from "../../config";
-import UniversityPicker from "../UniversityPicker";
+import { FiPlus } from "react-icons/fi";
+import StudyPlaceCard from "./StudyPlaceCard";
+import { MAX_EXTRA_UNIVERSITIES, emptyStudyPlace } from "../../utils/studyPlaces";
 
 function ProfileInfoTab({
   user,
@@ -8,6 +10,27 @@ function ProfileInfoTab({
   setDeleteAccountModalOpen,
   handleUpdateProfile,
 }) {
+  const extraUniversities = profileData.extraUniversities || [];
+
+  const updateMain = ({ name, ...details }) =>
+    setProfileData({
+      ...profileData,
+      ...details,
+      ...(name !== undefined ? { university: name } : {}),
+    });
+
+  const updateExtra = (index, changes) =>
+    setProfileData({
+      ...profileData,
+      extraUniversities: extraUniversities.map((place, i) => (i === index ? { ...place, ...changes } : place)),
+    });
+
+  const removeExtra = (index) =>
+    setProfileData({
+      ...profileData,
+      extraUniversities: extraUniversities.filter((_, i) => i !== index),
+    });
+
   return (
     <>
       <form className="profile-form" onSubmit={handleUpdateProfile}>
@@ -61,70 +84,52 @@ function ProfileInfoTab({
         <label>Email</label>
         <input type="email" value={user.email} disabled />
 
-        <label>University</label>
-        <UniversityPicker
-          className="uni-picker--form"
-          placeholder="Start typing, e.g. Politechnika Warszawska"
-          value={profileData.university}
-          onChange={(university) => setProfileData({ ...profileData, university })}
-        />
+        <div className="study-places">
+          <div className="study-places-title">
+            <h3>Studies</h3>
+            <p>Set your field of study and year separately for each university.</p>
+          </div>
 
-        <label>Field of study</label>
-        <input
-          type="text"
-          placeholder="Example: Computer Science"
-          value={profileData.fieldOfStudy}
-          onChange={(event) =>
-            setProfileData({
-              ...profileData,
-              fieldOfStudy: event.target.value,
-            })
-          }
-        />
+          <StudyPlaceCard
+            id="study-main"
+            badge="Main university"
+            placeholder="Start typing, e.g. Politechnika Warszawska"
+            place={{
+              name: profileData.university,
+              fieldOfStudy: profileData.fieldOfStudy,
+              specialization: profileData.specialization,
+              studyYear: profileData.studyYear,
+            }}
+            onChange={updateMain}
+          />
 
-        <label>Specialization</label>
-        <input
-          type="text"
-          placeholder="Example: Artificial Intelligence"
-          value={profileData.specialization}
-          onChange={(event) =>
-            setProfileData({
-              ...profileData,
-              specialization: event.target.value,
-            })
-          }
-        />
+          {profileData.university &&
+            extraUniversities.map((place, index) => (
+              <StudyPlaceCard
+                key={index}
+                id={`study-extra-${index}`}
+                badge={`Additional university ${index + 1}`}
+                placeholder="Another university you study at"
+                place={place}
+                onChange={(changes) => updateExtra(index, changes)}
+                onRemove={() => removeExtra(index)}
+              />
+            ))}
 
-        <label>Study year</label>
-
-        <div className="study-year-options">
-          {[
-            { value: "1", label: "1st year" },
-            { value: "2", label: "2nd year" },
-            { value: "3", label: "3rd year" },
-            { value: "4", label: "4th year" },
-            { value: "5", label: "5th year" },
-            { value: "6", label: "6th year" },
-          ].map((year) => (
+          {profileData.university && extraUniversities.length < MAX_EXTRA_UNIVERSITIES && (
             <button
-              key={year.value}
               type="button"
-              className={
-                profileData.studyYear === year.value
-                  ? "study-year-option active"
-                  : "study-year-option"
-              }
+              className="add-university-btn"
               onClick={() =>
-                setProfileData({
-                  ...profileData,
-                  studyYear: year.value,
-                })
+                setProfileData({ ...profileData, extraUniversities: [...extraUniversities, emptyStudyPlace()] })
               }
             >
-              {year.label}
+              <FiPlus /> Add another university
+              <span className="label-hint">up to {MAX_EXTRA_UNIVERSITIES} more</span>
             </button>
-          ))}
+          )}
         </div>
+
         <button type="submit" className="profile-save-btn">
           Save changes
         </button>

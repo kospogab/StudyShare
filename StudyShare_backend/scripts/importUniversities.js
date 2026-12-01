@@ -1,10 +1,3 @@
-// Updates the list of Polish universities from the official RAD-on register.
-//
-// Run:  npm run import:universities
-// Safe to run again at any time: existing universities are updated,
-// universities that are no longer operating are removed.
-// (On an empty database the server also does this automatically on start.)
-
 const dotenv = require("dotenv");
 const mongoose = require("mongoose");
 const { importUniversities } = require("../services/universityImport");

@@ -10,6 +10,9 @@ import ConfirmModal from "../components/modals/ConfirmModal";
 import { isAuthor } from "../components/comments/commentUtils";
 import GroupPageActionModal from "../components/group/GroupPageActionModal";
 import { plural } from "../utils/counts";
+import { FiCheckCircle } from "react-icons/fi";
+import Avatar from "../components/Avatar";
+import UniversityLogo from "../components/UniversityLogo";
 
 function GroupPage({ user, setActiveModal, showToast }) {
   const { groupId } = useParams();
@@ -33,9 +36,11 @@ function GroupPage({ user, setActiveModal, showToast }) {
 
   const [groupCommentsPost, setGroupCommentsPost] = useState(null);
 
-
   const [groupPageActionModal, setGroupPageActionModal] = useState(null);
   const [confirmDeletePostId, setConfirmDeletePostId] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [leaveModalOpen, setLeaveModalOpen] = useState(false);
+  const [membershipBusy, setMembershipBusy] = useState(false);
 
   useEffect(() => {
     const fetchGroup = async () => {
@@ -78,9 +83,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
 
         const postsData = await postsResponse.json();
 
-        if (postsResponse.ok) {
-          setGroupPosts(postsData);
-        }
+        setGroupPosts(postsResponse.ok ? postsData : []);
       } catch (error) {
         console.error(error);
         showToast("Server connection error. Check if backend is running.", "error");
@@ -90,7 +93,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
     };
 
     fetchGroup();
-  }, [groupId, user?.id, setActiveModal, navigate, showToast]);
+  }, [groupId, user?.id, setActiveModal, navigate, showToast, reloadKey]);
 
   if (groupLoading) {
     return (
@@ -108,6 +111,37 @@ function GroupPage({ user, setActiveModal, showToast }) {
 
   const isOwner = group.owner?._id === user?.id || group.owner?.id === user?.id;
   const ownerId = (group.owner?._id || group.owner?.id || "").toString();
+  const isGroupMember = group.members?.some((member) => (member._id || member.id) === user?.id);
+
+  const changeMembership = async (action) => {
+    setMembershipBusy(true);
+
+    try {
+      const response = await fetch(`${API_URL}/api/groups/${group._id}/${action}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("studyshare_token")}` },
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showToast(data.message || "Something went wrong", "error");
+        return;
+      }
+
+      if (action === "leave" && group.privacy !== "public") {
+        showToast(`You left ${group.name}`);
+        navigate("/profile?tab=groups");
+        return;
+      }
+
+      showToast(action === "join" ? `You joined ${group.name}!` : `You left ${group.name}`);
+      setReloadKey((key) => key + 1);
+    } catch {
+      showToast("Server connection error. Check if backend is running.", "error");
+    } finally {
+      setMembershipBusy(false);
+    }
+  };
 
   const handleCreateGroupPost = async (event) => {
     event.preventDefault();
@@ -259,7 +293,6 @@ function GroupPage({ user, setActiveModal, showToast }) {
     }
   };
 
-  // the "Delete" button only opens the confirmation window
   const handleDeleteGroupPost = (postId) => setConfirmDeletePostId(postId);
 
   const deleteGroupPost = async (postId) => {
@@ -328,7 +361,6 @@ function GroupPage({ user, setActiveModal, showToast }) {
     }
   };
 
-  // returns true on success so the comment field can clear itself
   const handleAddGroupPostComment = async ({ text, file }) => {
     if (!groupCommentsPost || !text.trim()) {
       return false;
@@ -382,7 +414,6 @@ function GroupPage({ user, setActiveModal, showToast }) {
     if (!groupCommentsPost) {
       return;
     }
-
 
     try {
       const token = localStorage.getItem("studyshare_token");
@@ -505,28 +536,77 @@ function GroupPage({ user, setActiveModal, showToast }) {
         </button>
 
         <div className="group-page-header">
-          <div className="group-page-avatar">
-            {group.avatar?.filePath ? (
-              <img
-                src={`${API_URL}${group.avatar.filePath}`}
-                alt={group.name}
-              />
-            ) : (
-              group.name?.[0] || "G"
-            )}
-          </div>
+          {group.university ? (
+            <UniversityLogo
+              university={{
+                name: group.name,
+                logo: group.avatar?.filePath?.startsWith("/logos/") ? group.avatar.filePath : "",
+                photo: group.avatar?.filePath?.startsWith("/photos/") ? group.avatar.filePath : "",
+              }}
+              size="xl"
+            />
+          ) : (
+            <div className="group-page-avatar">
+              {group.avatar?.filePath ? (
+                <img
+                  src={`${API_URL}${group.avatar.filePath}`}
+                  alt={group.name}
+                />
+              ) : (
+                group.name?.[0] || "G"
+              )}
+            </div>
+          )}
 
           <div>
             <h1>{group.name}</h1>
             <p>{group.description || "No description"}</p>
 
+            {group.owner?.fullName && (
+              <p className="group-page-owner">
+                Created by
+                <Avatar user={group.owner} size={22} />
+                <strong>{group.owner.fullName}</strong>
+                {group.owner.role === "admin" && (
+                  <FiCheckCircle className="verified-icon" title="Official account" />
+                )}
+              </p>
+            )}
+
             <span className="group-page-badge">
-              {group.privacy === "public" && "Public"}
+              {group.university && "Official university group"}
+              {!group.university && group.privacy === "public" && "Public"}
               {group.privacy === "friends" && "Friends only"}
               {group.privacy === "link" && "Link only"}
               {" • "}
               {plural(group.members?.length || 0, "member")}
             </span>
+
+            {(group.canJoin || (isGroupMember && !isOwner)) && (
+              <div className="group-page-membership">
+                {group.canJoin && (
+                  <button
+                    type="button"
+                    className="group-join-btn"
+                    disabled={membershipBusy}
+                    onClick={() => changeMembership("join")}
+                  >
+                    {membershipBusy ? "Joining..." : "Join group"}
+                  </button>
+                )}
+
+                {isGroupMember && !isOwner && (
+                  <button
+                    type="button"
+                    className="leave-group-btn"
+                    disabled={membershipBusy}
+                    onClick={() => setLeaveModalOpen(true)}
+                  >
+                    Leave group
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -570,6 +650,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
           setGroupPostModalOpen={setGroupPostModalOpen}
           setGroupCommentsPost={setGroupCommentsPost}
           isOwner={isOwner}
+          canPost={isGroupMember || isOwner}
           handleDeleteGroupPost={handleDeleteGroupPost}
           handleLikeGroupPost={handleLikeGroupPost}
           handleDownloadGroupPostFile={handleDownloadGroupPostFile}
@@ -623,6 +704,20 @@ function GroupPage({ user, setActiveModal, showToast }) {
           confirmLabel="Delete"
           onCancel={() => setConfirmDeletePostId(null)}
           onConfirm={() => deleteGroupPost(confirmDeletePostId)}
+        />
+      )}
+
+      {leaveModalOpen && (
+        <ConfirmModal
+          title="Leave group?"
+          message={`You will stop seeing posts from ${group.name}.`}
+          confirmLabel="Leave"
+          confirmClassName="confirm-leave-btn"
+          onCancel={() => setLeaveModalOpen(false)}
+          onConfirm={() => {
+            setLeaveModalOpen(false);
+            changeMembership("leave");
+          }}
         />
       )}
 

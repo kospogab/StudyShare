@@ -5,8 +5,10 @@ import "./styles/comments.css";
 import "./styles/community.css";
 import "./styles/home.css";
 import "./styles/universities.css";
+import "./styles/post-modal.css";
 import "./styles/responsive.css";
 import { API_URL } from "./config";
+import { emptyPost } from "./utils/posts";
 import CommunityPage from "./pages/CommunityPage";
 import UniversitiesPage from "./pages/UniversitiesPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -37,7 +39,6 @@ function App() {
 
   const [activeModal, setActiveModal] = useState(null);
 
-  // logged-in user from the browser storage (only if the token is still valid)
   const [user, setUser] = useState(loadSavedUser);
 
   const [commentsModalPost, setCommentsModalPost] = useState(null);
@@ -49,9 +50,6 @@ function App() {
 
   const toastTimerRef = useRef(null);
 
-  // Shows a message for 2.5 seconds. A new message cancels the old timer,
-  // so an old timer can no longer hide a newer message too early.
-  // useCallback: the same function on every render, so pages can use it in useEffect safely
   const showToast = useCallback((message, type = "success") => {
     clearTimeout(toastTimerRef.current);
 
@@ -82,13 +80,7 @@ function App() {
   const [navbarFriendRequests, setNavbarFriendRequests] = useState([]);
   const [navbarGroupInvites, setNavbarGroupInvites] = useState([]);
 
-  const [newPost, setNewPost] = useState({
-    title: "",
-    content: "",
-    category: "question",
-    tags: "",
-    file: null,
-  });
+  const [newPost, setNewPost] = useState(emptyPost);
 
   const [loginData, setLoginData] = useState({
     email: "",
@@ -134,8 +126,6 @@ function App() {
     return () => clearInterval(intervalId);
   }, []);
 
-  // Home page form: saves university + field of study to the profile
-  // and opens Community filtered by that university.
   const handleGetStarted = async () => {
     if (!university.trim() || !fieldOfStudy.trim()) {
       showToast("Please enter your university and field of study.", "error");
@@ -180,7 +170,6 @@ function App() {
     }
   };
 
-
   const handleCreatePost = async (event) => {
     event.preventDefault();
 
@@ -203,17 +192,7 @@ function App() {
       formData.append("content", newPost.content);
       formData.append("category", newPost.category);
 
-      const tagsArray = newPost.tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter((tag) => tag.length > 0)
-        .map((tag) => {
-          const cleanTag = tag.startsWith("#") ? tag.slice(1) : tag;
-
-          return `#${cleanTag.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")}`;
-        });
-
-      formData.append("tags", JSON.stringify(tagsArray));
+      formData.append("tags", JSON.stringify(newPost.tags));
 
       if (newPost.file) {
         formData.append("file", newPost.file);
@@ -236,13 +215,7 @@ function App() {
 
       setPosts([data.post, ...posts]);
 
-      setNewPost({
-        title: "",
-        content: "",
-        category: "question",
-        tags: "",
-        file: null,
-      });
+      setNewPost(emptyPost());
 
       setPostModalOpen(false);
 
@@ -380,7 +353,6 @@ function App() {
     }
   };
 
-  // clears everything that belongs to the logged-in user
   const resetSessionState = () => {
     clearSession();
     setUser(null);
@@ -397,7 +369,6 @@ function App() {
     showToast("Logged out successfully!");
   };
 
-  // the server answered 401 (token expired / account deleted): log out and ask to log in again
   const handleSessionExpired = useEffectEvent(() => {
     if (!user) return;
 
@@ -409,7 +380,6 @@ function App() {
     showToast("Your session has expired. Please log in again.", "error");
   });
 
-  // login / logout in another browser tab
   const handleStorageChange = useEffectEvent((event) => {
     if (event.key !== TOKEN_KEY && event.key !== USER_KEY && event.key !== null) return;
     setUser(loadSavedUser());
@@ -471,9 +441,6 @@ function App() {
     }
   };
 
-
-  // Sends a comment or a reply (text + optional file) and updates the post everywhere.
-  // Returns true on success, so the input field knows it can clear itself.
   const submitComment = async (url, { text, file }) => {
     if (!user) {
       setActiveModal("login");
@@ -683,11 +650,9 @@ function App() {
     }
   };
 
-
   const loadNavbarNotifications = useCallback(async () => {
     const currentUserId = user?.id || user?._id;
 
-    // nobody is logged in: nothing to load (handleLogout already clears the lists)
     if (!currentUserId) {
       return;
     }
@@ -742,7 +707,6 @@ function App() {
       return;
     }
 
-    // load right after login, then refresh every 10 seconds
     const firstLoad = setTimeout(loadNavbarNotifications, 0);
     const notificationsInterval = setInterval(loadNavbarNotifications, 10000);
 
@@ -918,6 +882,7 @@ function App() {
 
       {postModalOpen && (
         <CreatePostModal
+          user={user}
           setPostModalOpen={setPostModalOpen}
           newPost={newPost}
           setNewPost={setNewPost}
