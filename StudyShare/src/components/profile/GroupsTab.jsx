@@ -1,9 +1,10 @@
 import { useNavigate } from "react-router-dom";
 import { API_URL } from "../../config";
+import { plural } from "../../utils/counts";
 
 function GroupsTab({
   user,
-  setToastMessage,
+  showToast,
   setGroupActionModal,
   groupInvites,
   openEditGroupModal,
@@ -111,7 +112,7 @@ function GroupsTab({
                   {group.privacy === "friends" && "Friends only"}
                   {group.privacy === "link" && "Link only"}
                   {" • "}
-                  {group.members?.length || 0} members
+                  {plural(group.members?.length || 0, "member")}
                 </span>
 
                 {group.privacy === "link" && group.inviteCode && (
@@ -129,11 +130,7 @@ function GroupsTab({
                           `${window.location.origin}/groups/invite/${group.inviteCode}`,
                         );
 
-                        setToastMessage("Invite link copied!");
-
-                        setTimeout(() => {
-                          setToastMessage("");
-                        }, 2500);
+                        showToast("Invite link copied!");
                       }}
                     >
                       Copy

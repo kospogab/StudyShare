@@ -8,11 +8,12 @@ import CreateGroupModal from "../components/profile/CreateGroupModal";
 import EditGroupModal from "../components/profile/EditGroupModal";
 import GroupActionModal from "../components/profile/GroupActionModal";
 import DeleteAccountModal from "../components/profile/DeleteAccountModal";
+import ConfirmModal from "../components/modals/ConfirmModal";
 
 function ProfilePage({
   user,
+  refreshNotifications,
   setUser,
-  setToastMessage,
   showToast,
   setActiveModal,
 }) {
@@ -48,6 +49,7 @@ function ProfilePage({
   const [groupInvites, setGroupInvites] = useState([]);
 
   const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
+  const [confirmRemoveFriendId, setConfirmRemoveFriendId] = useState(null);
 
   useEffect(() => {
     if (!user?.id) {
@@ -208,7 +210,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Group leave failed");
+        showToast(data.message || "Group leave failed", "error");
         return;
       }
 
@@ -216,11 +218,7 @@ function ProfilePage({
         prevGroups.filter((group) => group._id !== groupId),
       );
 
-      setToastMessage("You left the group successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("You left the group successfully!");
     } catch (error) {
       console.error(error);
       showToast(
@@ -247,7 +245,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Group delete failed");
+        showToast(data.message || "Group delete failed", "error");
         return;
       }
 
@@ -255,14 +253,10 @@ function ProfilePage({
         prevGroups.filter((group) => group._id !== groupId),
       );
 
-      setToastMessage("Group deleted successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Group deleted successfully!");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -274,7 +268,7 @@ function ProfilePage({
     }
 
     if (!editGroupData.name.trim()) {
-      alert("Group name is required.");
+      showToast("Group name is required.", "error");
       return;
     }
 
@@ -304,7 +298,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Group update failed");
+        showToast(data.message || "Group update failed", "error");
         return;
       }
 
@@ -317,14 +311,10 @@ function ProfilePage({
       setEditGroupModalOpen(false);
       setEditingGroup(null);
 
-      setToastMessage("Group updated successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Group updated successfully!");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -379,7 +369,7 @@ function ProfilePage({
       showToast("Group created successfully!", "success");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -409,18 +399,18 @@ function ProfilePage({
       setFriendRequestsSent(data.friendRequestsSent || []);
 
       showToast("Friend request accepted!", "success");
+      refreshNotifications?.(); // keep the bell counter in sync
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
-  const handleRemoveFriend = async (friendId) => {
-    const confirmed = confirm("Are you sure you want to remove this friend?");
+  // the "Remove" button only opens the confirmation window
+  const handleRemoveFriend = (friendId) => setConfirmRemoveFriendId(friendId);
 
-    if (!confirmed) {
-      return;
-    }
+  const removeFriend = async (friendId) => {
+    setConfirmRemoveFriendId(null);
 
     try {
       const token = localStorage.getItem("studyshare_token");
@@ -438,7 +428,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Friend remove failed");
+        showToast(data.message || "Friend remove failed", "error");
         return;
       }
 
@@ -446,14 +436,10 @@ function ProfilePage({
       setFriendRequestsReceived(data.friendRequestsReceived || []);
       setFriendRequestsSent(data.friendRequestsSent || []);
 
-      setToastMessage("Friend removed successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Friend removed successfully!");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -483,9 +469,10 @@ function ProfilePage({
       setFriendRequestsSent(data.friendRequestsSent || []);
 
       showToast("Friend request declined.", "success");
+      refreshNotifications?.(); // keep the bell counter in sync
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -514,7 +501,7 @@ function ProfilePage({
     event.preventDefault();
 
     if (!profileData.fullName.trim()) {
-      alert("Full name is required.");
+      showToast("Full name is required.", "error");
       return;
     }
 
@@ -544,7 +531,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Profile update failed");
+        showToast(data.message || "Profile update failed", "error");
         return;
       }
 
@@ -561,14 +548,10 @@ function ProfilePage({
         avatar: null,
       }));
 
-      setToastMessage("Profile updated successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Profile updated successfully!");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -619,7 +602,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Friend request failed");
+        showToast(data.message || "Friend request failed", "error");
         return;
       }
 
@@ -627,14 +610,10 @@ function ProfilePage({
       setFriendRequestsSent(data.friendRequestsSent || []);
       setFriendRequestsReceived(data.friendRequestsReceived || []);
 
-      setToastMessage("Friend request sent!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Friend request sent!");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -652,7 +631,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Account delete failed");
+        showToast(data.message || "Account delete failed", "error");
         return;
       }
 
@@ -662,16 +641,12 @@ function ProfilePage({
       setUser(null);
       setDeleteAccountModalOpen(false);
 
-      setToastMessage("Account deleted successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Account deleted successfully!");
 
       window.location.href = "/";
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -692,7 +667,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Accept group invite failed");
+        showToast(data.message || "Accept group invite failed", "error");
         return;
       }
 
@@ -714,14 +689,11 @@ function ProfilePage({
         });
       }
 
-      setToastMessage("Group invite accepted!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Group invite accepted!");
+      refreshNotifications?.(); // keep the bell counter in sync
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -742,7 +714,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Decline group invite failed");
+        showToast(data.message || "Decline group invite failed", "error");
         return;
       }
 
@@ -750,14 +722,11 @@ function ProfilePage({
         prevInvites.filter((group) => group._id !== groupId),
       );
 
-      setToastMessage("Group invite declined.");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Group invite declined.");
+      refreshNotifications?.(); // keep the bell counter in sync
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -869,7 +838,7 @@ function ProfilePage({
         {activeProfileTab === "groups" && (
           <GroupsTab
             user={user}
-            setToastMessage={setToastMessage}
+            showToast={showToast}
             setGroupActionModal={setGroupActionModal}
             groupInvites={groupInvites}
             openEditGroupModal={openEditGroupModal}
@@ -907,6 +876,16 @@ function ProfilePage({
           setGroupActionModal={setGroupActionModal}
           handleLeaveGroup={handleLeaveGroup}
           handleDeleteGroup={handleDeleteGroup}
+        />
+      )}
+
+      {confirmRemoveFriendId && (
+        <ConfirmModal
+          title="Remove friend?"
+          message="You can send a new friend request later."
+          confirmLabel="Remove"
+          onCancel={() => setConfirmRemoveFriendId(null)}
+          onConfirm={() => removeFriend(confirmRemoveFriendId)}
         />
       )}
 

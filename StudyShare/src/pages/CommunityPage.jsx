@@ -1,11 +1,22 @@
 import { useState } from "react";
-import { FiSearch, FiEdit3, FiHelpCircle, FiClipboard, FiFileText, FiBookmark, FiMonitor, FiBriefcase } from "react-icons/fi";
-import { PiUsersThreeBold, PiStudentBold, PiMedalBold } from "react-icons/pi";
+import { useSearchParams } from "react-router-dom";
+import { FiSearch, FiEdit3, FiHelpCircle, FiClipboard, FiFileText, FiBookmark, FiX } from "react-icons/fi";
+import { PiStudentBold } from "react-icons/pi";
 import { FaDatabase } from "react-icons/fa";
 import { formatPostTime } from "../utils/formatPostTime";
 import PostCard from "../components/PostCard";
-import GroupItem from "../components/GroupItem";
-import ContributorItem from "../components/ContributorItem";
+import CommunitySidebar from "../components/community/CommunitySidebar";
+import { plural, countComments, countLikes } from "../utils/counts";
+
+const FILTERS = [
+  { id: "all", label: "All posts", icon: <FaDatabase /> },
+  { id: "question", label: "Questions", icon: <FiHelpCircle /> },
+  { id: "exam", label: "Exam tips", icon: <FiClipboard /> },
+  { id: "notes", label: "Notes", icon: <FiFileText /> },
+  { id: "saved", label: "Saved", icon: <FiBookmark /> },
+  { id: "my", label: "My posts", icon: <PiStudentBold /> },
+];
+const FILTER_IDS = FILTERS.map((filter) => filter.id);
 
 function CommunityPage({
   posts,
@@ -15,13 +26,26 @@ function CommunityPage({
   onLikePost,
   onOpenComments,
   onAskDeletePost,
+  onRequireLogin,
+  showToast,
   currentTime,
 }) {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeFilters, setActiveFilters] = useState(["all"]);
+  // links like /community?filter=notes or /community?search=Politechnika open the page already filtered
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get("search") || "");
+  const [activeFilters, setActiveFilters] = useState(() => {
+    const fromUrl = searchParams.get("filter");
+    return FILTER_IDS.includes(fromUrl) ? [fromUrl] : ["all"];
+  });
+
   const toggleFilter = (filter) => {
     if (filter === "all") {
       setActiveFilters(["all"]);
+      return;
+    }
+
+    if ((filter === "saved" || filter === "my") && !user) {
+      onRequireLogin();
       return;
     }
 
@@ -38,65 +62,9 @@ function CommunityPage({
   };
 
   const savedPostIds = (user?.savedPosts || []).map((id) => id.toString());
+  const userId = user?.id || user?._id;
 
-  const defaultPosts = [
-    {
-      _id: "default-1",
-      author: {
-        fullName: "Michał K.",
-        university: "Politechnika Warszawska",
-        fieldOfStudy: "Computer Science • 2nd year",
-      },
-      createdAt: "2h ago",
-      title: "Does anyone have last year's Database Systems exam?",
-      content:
-        "I’m preparing for the upcoming session and would really appreciate any help. Thank you!",
-      category: "question",
-      tags: ["#exams", "#database", "#Questions"],
-      commentsCount: 8,
-      likes: 23,
-      isSaved: true,
-    },
-    {
-      _id: "default-2",
-      author: {
-        fullName: "Anna P.",
-        university: "Uniwersytet Jagielloński",
-        fieldOfStudy: "Computer Science • 3rd year",
-      },
-      createdAt: "1d ago",
-      title: "I uploaded my Algorithms notes from this week.",
-      content:
-        "Covers dynamic programming and greedy algorithms. Hope it helps!",
-      category: "notes",
-      tags: ["#notes", "#algorithms"],
-      commentsCount: 8,
-      likes: 23,
-      isSaved: false,
-      hasFile: true,
-    },
-    {
-      _id: "default-3",
-      author: {
-        fullName: "Jakub S.",
-        university: "Politechnika Warszawska",
-        fieldOfStudy: "Computer Science • 1st year",
-      },
-      createdAt: "2h ago",
-      title: "Looking for people from Computer Science, 1st year at PW.",
-      content:
-        "Let’s create a study group and help each other through the semester!",
-      category: "question",
-      tags: ["#studygroup", "#firstyear"],
-      commentsCount: 6,
-      likes: 18,
-      isSaved: false,
-    },
-  ];
-
-  const postsToDisplay = posts.length > 0 ? posts : defaultPosts;
-
-  const filteredPosts = postsToDisplay.filter((post) => {
+  const filteredPosts = posts.filter((post) => {
     const query = searchQuery.toLowerCase().trim();
 
     const postText = `
@@ -110,8 +78,7 @@ function CommunityPage({
 
     const matchesSearch = query === "" || postText.includes(query);
 
-    const isMyPost =
-      post.author?._id === user?.id || post.author?.id === user?.id;
+    const isMyPost = Boolean(userId) && post.author?._id === userId;
 
     const selectedFilters = activeFilters.filter((filter) => filter !== "all");
 
@@ -146,13 +113,15 @@ function CommunityPage({
     return matchesSearch && matchesFilter;
   });
 
+  const isFiltered = searchQuery.trim() !== "" || !activeFilters.includes("all");
+
   return (
     <section className="community-page">
       <div className="community-left">
         <div className="community-header">
           <h1>Community</h1>
           <p>
-            Ask questions, share notes, and connect with students
+            Ask questions, share notes, and connect with students{" "}
             <br />
             from your university and program.
           </p>
@@ -163,16 +132,22 @@ function CommunityPage({
             <FiSearch />
             <input
               type="text"
-              placeholder="Search posts, topics or keywords..."
+              placeholder="Search posts, topics, universities or #tags..."
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
             />
-          </div>
 
-          <button className="community-search-btn">
-            <FiSearch />
-            Search
-          </button>
+            {searchQuery && (
+              <button
+                type="button"
+                className="community-search-clear"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery("")}
+              >
+                <FiX />
+              </button>
+            )}
+          </div>
 
           <button className="community-create-btn" onClick={onCreatePost}>
             <FiEdit3 />
@@ -181,202 +156,87 @@ function CommunityPage({
         </div>
 
         <div className="community-tabs">
-          <button
-            className={`community-tab ${
-              activeFilters.includes("all") ? "active" : ""
-            }`}
-            onClick={() => toggleFilter("all")}
-          >
-            <FaDatabase />
-            All posts
-          </button>
-
-          <button
-            className={`community-tab ${
-              activeFilters.includes("question") ? "active" : ""
-            }`}
-            onClick={() => toggleFilter("question")}
-          >
-            <FiHelpCircle />
-            Questions
-          </button>
-
-          <button
-            className={`community-tab ${
-              activeFilters.includes("exam") ? "active" : ""
-            }`}
-            onClick={() => toggleFilter("exam")}
-          >
-            <FiClipboard />
-            Exam tips
-          </button>
-
-          <button
-            className={`community-tab ${
-              activeFilters.includes("notes") ? "active" : ""
-            }`}
-            onClick={() => toggleFilter("notes")}
-          >
-            <FiFileText />
-            Notes
-          </button>
-
-          <button
-            className={`community-tab ${
-              activeFilters.includes("saved") ? "active" : ""
-            }`}
-            onClick={() => toggleFilter("saved")}
-          >
-            <FiBookmark />
-            Saved
-          </button>
-
-          <button
-            className={`community-tab ${
-              activeFilters.includes("my") ? "active" : ""
-            }`}
-            onClick={() => toggleFilter("my")}
-          >
-            <PiStudentBold />
-            My posts
-          </button>
+          {FILTERS.map((filter) => (
+            <button
+              key={filter.id}
+              className={`community-tab ${activeFilters.includes(filter.id) ? "active" : ""}`}
+              onClick={() => toggleFilter(filter.id)}
+            >
+              {filter.icon}
+              {filter.label}
+            </button>
+          ))}
         </div>
+
+        {isFiltered && (
+          <p className="community-results-info">
+            {filteredPosts.length} {filteredPosts.length === 1 ? "post" : "posts"} found
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setActiveFilters(["all"]);
+              }}
+            >
+              Reset filters
+            </button>
+          </p>
+        )}
 
         <div className="community-feed">
           {filteredPosts.length > 0 ? (
             filteredPosts.map((post) => (
               <PostCard
                 key={post._id}
-                name={post.author?.fullName || "Unknown student"}
+                postId={post._id}
+                name={post.author?.fullName || "Deleted user"}
                 avatar={post.author?.avatar}
                 meta={`${post.author?.university || "University"} • ${post.author?.fieldOfStudy || "Field of study"}`}
-                time={
-                  post.createdAt?.includes("ago") ? post.createdAt : "Just now"
-                }
+                time={formatPostTime(post.createdAt, currentTime)}
                 title={post.title}
                 text={post.content}
                 tags={post.tags?.length ? post.tags : [`#${post.category}`]}
-                comments={`${post.commentsCount || 0} comments`}
-                likes={`${post.likes || 0} likes`}
-                hasFile={post.hasFile || post.file?.filePath}
+                onTagClick={setSearchQuery}
+                comments={plural(countComments(post), "comment")}
+                likes={plural(countLikes(post), "like")}
+                hasFile={Boolean(post.file?.filePath)}
                 file={post.file}
                 isSaved={savedPostIds.includes(post._id)}
                 onToggleSave={() => onToggleSavePost(post._id)}
-                postId={post._id}
                 likedBy={post.likedBy || []}
-                currentUserId={user?.id}
+                currentUserId={userId}
                 onLike={() => onLikePost(post._id)}
                 onOpenComments={() => onOpenComments(post)}
-                isOwner={
-                  post.author?._id === user?.id || post.author?.id === user?.id
-                }
+                isOwner={Boolean(userId) && post.author?._id === userId}
                 onDelete={() => onAskDeletePost(post._id)}
-                time={
-                  post.createdAt?.includes("ago")
-                    ? post.createdAt
-                    : formatPostTime(post.createdAt, currentTime)
-                }
               />
             ))
           ) : (
             <div className="empty-posts">
-              <h3>No posts found</h3>
-              <p>Try changing the search text or selecting another filter.</p>
+              {posts.length === 0 ? (
+                <>
+                  <h3>No posts yet</h3>
+                  <p>Be the first to ask a question or share your notes.</p>
+                </>
+              ) : (
+                <>
+                  <h3>No posts found</h3>
+                  <p>Try changing the search text or selecting another filter.</p>
+                </>
+              )}
             </div>
           )}
         </div>
       </div>
 
-      <aside className="community-sidebar">
-        <div className="sidebar-card join-card">
-          <h2>Join a group</h2>
-
-          <div className="join-group-box">
-            <div className="join-group-icon">
-              <PiUsersThreeBold />
-            </div>
-
-            <div className="join-group-content">
-              <h3>Computer Science Group</h3>
-              <p>245 members</p>
-              <p>Share materials, ask questions and collaborate with peers.</p>
-
-              <button>Join group</button>
-            </div>
-          </div>
-        </div>
-
-        <div className="sidebar-card">
-          <div className="sidebar-title-row">
-            <h2>Popular group</h2>
-            <button>View all</button>
-          </div>
-
-          <GroupItem
-            icon={<FiMonitor />}
-            title="Computer Science"
-            members="245 members"
-            color="blue"
-          />
-
-          <GroupItem
-            icon={<FiBriefcase />}
-            title="Management"
-            members="182 members"
-            color="green"
-          />
-
-          <GroupItem
-            icon={<PiMedalBold />}
-            title="Mathematics"
-            members="156 members"
-            color="red"
-          />
-        </div>
-
-        <div className="sidebar-card">
-          <div className="sidebar-title-row">
-            <h2>Trending topics</h2>
-            <button>View all</button>
-          </div>
-
-          <div className="community-tags">
-            <span>#exams</span>
-            <span>#sql</span>
-            <span>#algorithms</span>
-            <span>#database</span>
-            <span>#Questions</span>
-            <span>#notes</span>
-            <span>#firstyear</span>
-          </div>
-        </div>
-
-        <div className="sidebar-card">
-          <div className="sidebar-title-row">
-            <h2>Top contributors</h2>
-            <button>View all</button>
-          </div>
-
-          <ContributorItem
-            place="1"
-            name="Anna P."
-            points="128 points"
-            color="gold"
-          />
-          <ContributorItem
-            place="2"
-            name="Michał K."
-            points="112 points"
-            color="gray"
-          />
-          <ContributorItem
-            place="3"
-            name="Jakub S."
-            points="98 points"
-            color="orange"
-          />
-        </div>
-      </aside>
+      <CommunitySidebar
+        posts={posts}
+        user={user}
+        activeTag={searchQuery.trim().toLowerCase()}
+        onTagClick={setSearchQuery}
+        onRequireLogin={onRequireLogin}
+        showToast={showToast}
+      />
     </section>
   );
 }

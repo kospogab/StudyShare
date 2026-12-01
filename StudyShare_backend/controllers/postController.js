@@ -2,6 +2,30 @@ const Post = require("../models/Post");
 const User = require("../models/User");
 const path = require("path");
 
+// commentsCount = top-level comments + all their replies
+// (the same number the user sees in the comments window)
+const recountComments = (postId) =>
+  Post.updateOne({ _id: postId }, [
+    {
+      $set: {
+        commentsCount: {
+          $add: [
+            { $size: "$comments" },
+            {
+              $sum: {
+                $map: {
+                  input: "$comments",
+                  as: "comment",
+                  in: { $size: { $ifNull: ["$$comment.replies", []] } },
+                },
+              },
+            },
+          ],
+        },
+      },
+    },
+  ], { updatePipeline: true }); // array = aggregation pipeline update
+
 const downloadPostFile = async (req, res) => {
   try {
     const postId = req.params.id;
@@ -81,7 +105,7 @@ const createPost = async (req, res) => {
 
     const populatedPost = await Post.findById(post._id).populate(
       "author",
-      "fullName email university fieldOfStudy avatar",
+      "fullName university fieldOfStudy avatar",
     );
 
     return res.status(201).json({
@@ -99,9 +123,9 @@ const createPost = async (req, res) => {
 const getPosts = async (req, res) => {
   try {
     const posts = await Post.find()
-      .populate("author", "fullName email university fieldOfStudy avatar")
-      .populate("comments.author", "fullName email")
-      .populate("comments.replies.author", "fullName email")
+      .populate("author", "fullName university fieldOfStudy avatar")
+      .populate("comments.author", "fullName avatar")
+      .populate("comments.replies.author", "fullName avatar")
       .sort({ createdAt: -1 });
 
     return res.status(200).json(posts);
@@ -198,9 +222,6 @@ const addComment = async (req, res) => {
         $push: {
           comments: newComment,
         },
-        $inc: {
-          commentsCount: 1,
-        },
       },
       {
         new: true,
@@ -213,10 +234,12 @@ const addComment = async (req, res) => {
       });
     }
 
+    await recountComments(postId);
+
     const updatedPost = await Post.findById(postId)
-      .populate("author", "fullName email university fieldOfStudy avatar")
-      .populate("comments.author", "fullName email")
-      .populate("comments.replies.author", "fullName email");
+      .populate("author", "fullName university fieldOfStudy avatar")
+      .populate("comments.author", "fullName avatar")
+      .populate("comments.replies.author", "fullName avatar");
 
     return res.status(201).json({
       message: "Comment added successfully",
@@ -291,10 +314,12 @@ const addReply = async (req, res) => {
       });
     }
 
+    await recountComments(id);
+
     const updatedPost = await Post.findById(id)
-      .populate("author", "fullName email university fieldOfStudy")
-      .populate("comments.author", "fullName email")
-      .populate("comments.replies.author", "fullName email");
+      .populate("author", "fullName university fieldOfStudy avatar")
+      .populate("comments.author", "fullName avatar")
+      .populate("comments.replies.author", "fullName avatar");
 
     return res.status(201).json({
       message: "Reply added successfully",
@@ -417,15 +442,14 @@ const deleteComment = async (req, res) => {
           _id: commentId,
         },
       },
-      $inc: {
-        commentsCount: -1,
-      },
     });
 
+    await recountComments(id);
+
     const updatedPost = await Post.findById(id)
-      .populate("author", "fullName email university fieldOfStudy")
-      .populate("comments.author", "fullName email")
-      .populate("comments.replies.author", "fullName email");
+      .populate("author", "fullName university fieldOfStudy avatar")
+      .populate("comments.author", "fullName avatar")
+      .populate("comments.replies.author", "fullName avatar");
 
     return res.status(200).json({
       message: "Comment deleted successfully",
@@ -491,10 +515,12 @@ const deleteReply = async (req, res) => {
       },
     );
 
+    await recountComments(id);
+
     const updatedPost = await Post.findById(id)
-      .populate("author", "fullName email university fieldOfStudy")
-      .populate("comments.author", "fullName email")
-      .populate("comments.replies.author", "fullName email");
+      .populate("author", "fullName university fieldOfStudy avatar")
+      .populate("comments.author", "fullName avatar")
+      .populate("comments.replies.author", "fullName avatar");
 
     return res.status(200).json({
       message: "Reply deleted successfully",

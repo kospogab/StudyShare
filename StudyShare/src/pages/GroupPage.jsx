@@ -5,10 +5,13 @@ import GroupMembersSection from "../components/group/GroupMembersSection";
 import GroupPostsSection from "../components/group/GroupPostsSection";
 import AddMembersModal from "../components/group/AddMembersModal";
 import CreateGroupPostModal from "../components/group/CreateGroupPostModal";
-import GroupCommentsModal from "../components/group/GroupCommentsModal";
+import CommentsModal from "../components/comments/CommentsModal";
+import ConfirmModal from "../components/modals/ConfirmModal";
+import { isAuthor } from "../components/comments/commentUtils";
 import GroupPageActionModal from "../components/group/GroupPageActionModal";
+import { plural } from "../utils/counts";
 
-function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
+function GroupPage({ user, setActiveModal, showToast }) {
   const { groupId } = useParams();
   const navigate = useNavigate();
 
@@ -30,12 +33,9 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
 
   const [groupCommentsPost, setGroupCommentsPost] = useState(null);
 
-  const [newGroupComment, setNewGroupComment] = useState({
-    text: "",
-    file: null,
-  });
 
   const [groupPageActionModal, setGroupPageActionModal] = useState(null);
+  const [confirmDeletePostId, setConfirmDeletePostId] = useState(null);
 
   useEffect(() => {
     const fetchGroup = async () => {
@@ -60,7 +60,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
         const data = await response.json();
 
         if (!response.ok) {
-          alert(data.message || "Could not load group");
+          showToast(data.message || "Could not load group", "error");
           navigate("/profile");
           return;
         }
@@ -83,14 +83,14 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
         }
       } catch (error) {
         console.error(error);
-        alert("Server connection error. Check if backend is running.");
+        showToast("Server connection error. Check if backend is running.", "error");
       } finally {
         setGroupLoading(false);
       }
     };
 
     fetchGroup();
-  }, [groupId, user?.id, setActiveModal, navigate]);
+  }, [groupId, user?.id, setActiveModal, navigate, showToast]);
 
   if (groupLoading) {
     return (
@@ -113,7 +113,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
     event.preventDefault();
 
     if (!newGroupPost.title.trim() || !newGroupPost.content.trim()) {
-      alert("Please enter title and content.");
+      showToast("Please enter title and content.", "error");
       return;
     }
 
@@ -142,7 +142,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Group post create failed");
+        showToast(data.message || "Group post create failed", "error");
         return;
       }
 
@@ -156,14 +156,10 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
 
       setGroupPostModalOpen(false);
 
-      setToastMessage("Group post created successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Group post created successfully!");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -230,20 +226,16 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Member remove failed");
+        showToast(data.message || "Member remove failed", "error");
         return;
       }
 
       setGroup(data.group);
 
-      setToastMessage("Member removed successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Member removed successfully!");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -267,14 +259,11 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
     }
   };
 
-  const handleDeleteGroupPost = async (postId) => {
-    const confirmed = confirm(
-      "Are you sure you want to delete this group post?",
-    );
+  // the "Delete" button only opens the confirmation window
+  const handleDeleteGroupPost = (postId) => setConfirmDeletePostId(postId);
 
-    if (!confirmed) {
-      return;
-    }
+  const deleteGroupPost = async (postId) => {
+    setConfirmDeletePostId(null);
 
     try {
       const token = localStorage.getItem("studyshare_token");
@@ -292,7 +281,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Group post delete failed");
+        showToast(data.message || "Group post delete failed", "error");
         return;
       }
 
@@ -300,14 +289,10 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
         prevPosts.filter((post) => post._id !== postId),
       );
 
-      setToastMessage("Group post deleted successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Group post deleted successfully!");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -328,7 +313,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Like failed");
+        showToast(data.message || "Like failed", "error");
         return;
       }
 
@@ -339,30 +324,24 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       );
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
-  const handleAddGroupPostComment = async (event) => {
-    event.preventDefault();
-
-    if (!groupCommentsPost) {
-      return;
-    }
-
-    if (!newGroupComment.text.trim()) {
-      alert("Comment cannot be empty.");
-      return;
+  // returns true on success so the comment field can clear itself
+  const handleAddGroupPostComment = async ({ text, file }) => {
+    if (!groupCommentsPost || !text.trim()) {
+      return false;
     }
 
     try {
       const token = localStorage.getItem("studyshare_token");
 
       const formData = new FormData();
-      formData.append("text", newGroupComment.text);
+      formData.append("text", text.trim());
 
-      if (newGroupComment.file) {
-        formData.append("file", newGroupComment.file);
+      if (file) {
+        formData.append("file", file);
       }
 
       const response = await fetch(
@@ -379,8 +358,8 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Comment add failed");
-        return;
+        showToast(data.message || "Comment add failed", "error");
+        return false;
       }
 
       setGroupPosts((prevPosts) =>
@@ -390,20 +369,12 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       );
 
       setGroupCommentsPost(data.post);
-
-      setNewGroupComment({
-        text: "",
-        file: null,
-      });
-
-      setToastMessage("Comment added successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Comment added successfully!");
+      return true;
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
+      return false;
     }
   };
 
@@ -412,11 +383,6 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       return;
     }
 
-    const confirmed = confirm("Are you sure you want to delete this comment?");
-
-    if (!confirmed) {
-      return;
-    }
 
     try {
       const token = localStorage.getItem("studyshare_token");
@@ -434,7 +400,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Comment delete failed");
+        showToast(data.message || "Comment delete failed", "error");
         return;
       }
 
@@ -446,14 +412,10 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
 
       setGroupCommentsPost(data.post);
 
-      setToastMessage("Comment deleted successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("Comment deleted successfully!");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -475,7 +437,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       );
 
       if (!response.ok) {
-        alert("File download failed");
+        showToast("File download failed", "error");
         return;
       }
 
@@ -492,7 +454,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       window.URL.revokeObjectURL(fileUrl);
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -510,7 +472,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       );
 
       if (!response.ok) {
-        alert("File download failed");
+        showToast("File download failed", "error");
         return;
       }
 
@@ -527,7 +489,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       window.URL.revokeObjectURL(fileUrl);
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
@@ -563,7 +525,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
               {group.privacy === "friends" && "Friends only"}
               {group.privacy === "link" && "Link only"}
               {" • "}
-              {group.members?.length || 0} members
+              {plural(group.members?.length || 0, "member")}
             </span>
           </div>
         </div>
@@ -585,11 +547,7 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
                   `${window.location.origin}/groups/invite/${group.inviteCode}`,
                 );
 
-                setToastMessage("Invite link copied!");
-
-                setTimeout(() => {
-                  setToastMessage("");
-                }, 2500);
+                showToast("Invite link copied!");
               }}
             >
               Copy
@@ -639,16 +597,32 @@ function GroupPage({ user, setActiveModal, setToastMessage, showToast }) {
       )}
 
       {groupCommentsPost && (
-        <GroupCommentsModal
+        <CommentsModal
+          postTitle={groupCommentsPost.title}
+          comments={groupCommentsPost.comments}
           user={user}
-          groupCommentsPost={groupCommentsPost}
-          setGroupCommentsPost={setGroupCommentsPost}
-          newGroupComment={newGroupComment}
-          setNewGroupComment={setNewGroupComment}
-          isOwner={isOwner}
-          handleAddGroupPostComment={handleAddGroupPostComment}
-          handleDeleteGroupPostComment={handleDeleteGroupPostComment}
-          handleDownloadGroupCommentFile={handleDownloadGroupCommentFile}
+          allowReplies={false}
+          canDelete={(item) => isOwner || isAuthor(item, user)}
+          onClose={() => setGroupCommentsPost(null)}
+          onAddComment={handleAddGroupPostComment}
+          onDeleteComment={handleDeleteGroupPostComment}
+          onDownloadFile={(item) =>
+            handleDownloadGroupCommentFile(
+              groupCommentsPost._id,
+              item._id,
+              item.file.originalName,
+            )
+          }
+        />
+      )}
+
+      {confirmDeletePostId && (
+        <ConfirmModal
+          title="Delete group post?"
+          message="This post and its comments will be removed for all members."
+          confirmLabel="Delete"
+          onCancel={() => setConfirmDeletePostId(null)}
+          onConfirm={() => deleteGroupPost(confirmDeletePostId)}
         />
       )}
 

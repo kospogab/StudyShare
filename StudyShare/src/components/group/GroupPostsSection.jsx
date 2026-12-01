@@ -1,5 +1,6 @@
 import { FiMessageSquare, FiHeart } from "react-icons/fi";
 import { API_URL } from "../../config";
+import { plural, countComments, countLikes } from "../../utils/counts";
 
 function GroupPostsSection({
   user,
@@ -95,7 +96,7 @@ function GroupPostsSection({
                     onClick={() => setGroupCommentsPost(post)}
                   >
                     <FiMessageSquare className="group-post-action-icon" />
-                    <span>{post.commentsCount || 0} comments</span>
+                    <span>{plural(countComments(post), "comment")}</span>
                   </button>
 
                   <button
@@ -114,7 +115,7 @@ function GroupPostsSection({
                           : "group-post-action-icon"
                       }
                     />
-                    <span>{post.likes || 0} likes</span>
+                    <span>{plural(countLikes(post), "like")}</span>
                   </button>
                 </div>
               </div>

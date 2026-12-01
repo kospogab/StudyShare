@@ -1,8 +1,10 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { FiBookOpen, FiBell } from "react-icons/fi";
+import { FiBookOpen, FiBell, FiMoon, FiSun } from "react-icons/fi";
 import { API_URL } from "../config";
 
 function Header({
+  theme,
+  toggleTheme,
   setActiveModal,
   user,
   setLogoutModalOpen,
@@ -57,7 +59,15 @@ function Header({
       </nav>
 
       <div className="header-actions">
-        <button className="language-btn">文 ENG</button>
+        <button
+          type="button"
+          className="theme-toggle-btn"
+          onClick={toggleTheme}
+          aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+          title={theme === "dark" ? "Light theme" : "Dark theme"}
+        >
+          {theme === "dark" ? <FiSun /> : <FiMoon />}
+        </button>
 
         <div className="navbar-notifications" ref={notificationsRef}>
           <button

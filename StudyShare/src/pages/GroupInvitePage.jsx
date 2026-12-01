@@ -1,7 +1,7 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { API_URL } from "../config";
 
-function GroupInvitePage({ user, setActiveModal, setToastMessage }) {
+function GroupInvitePage({ user, setActiveModal, showToast }) {
   const { inviteCode } = useParams();
   const navigate = useNavigate();
 
@@ -27,20 +27,16 @@ function GroupInvitePage({ user, setActiveModal, setToastMessage }) {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Could not join group");
+        showToast(data.message || "Could not join group", "error");
         return;
       }
 
-      setToastMessage("You joined the group successfully!");
-
-      setTimeout(() => {
-        setToastMessage("");
-      }, 2500);
+      showToast("You joined the group successfully!");
 
       navigate("/profile");
     } catch (error) {
       console.error(error);
-      alert("Server connection error. Check if backend is running.");
+      showToast("Server connection error. Check if backend is running.", "error");
     }
   };
 
