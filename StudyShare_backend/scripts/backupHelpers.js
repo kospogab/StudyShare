@@ -1,4 +1,3 @@
-// Shared code for backupDatabase.js and restoreDatabase.js
 const fs = require("fs");
 const path = require("path");
 const dotenv = require("dotenv");
@@ -6,13 +5,11 @@ const mongoose = require("mongoose");
 
 dotenv.config({ path: path.join(__dirname, "..", ".env") });
 
-// EJSON keeps MongoDB types (ObjectId, Date) when saving to a .json file
 const { EJSON } = mongoose.mongo.BSON;
 
 const BACKUPS_DIR = path.join(__dirname, "..", "backups");
 const UPLOADS_DIR = path.join(__dirname, "..", "uploads");
 
-// "2026-11-26_19-05-12"
 const timestamp = () => new Date().toISOString().slice(0, 19).replace("T", "_").replace(/:/g, "-");
 
 const copyFolder = (from, to) => {
@@ -29,7 +26,6 @@ const copyFolder = (from, to) => {
   return count;
 };
 
-// Saves every collection + uploaded files into backups/<name>/
 async function createBackup(name = timestamp()) {
   const folder = path.join(BACKUPS_DIR, name);
   const collectionsFolder = path.join(folder, "collections");

@@ -27,3 +27,9 @@ Thumbs.db
 # database backups (contain emails and password hashes)
 backups/
 */backups/
+
+.claude/
+
+# downloaded university logos (npm run import:logos)
+StudyShare_backend/public/logos/
+StudyShare_backend/public/photos/

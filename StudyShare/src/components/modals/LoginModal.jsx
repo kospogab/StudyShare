@@ -1,3 +1,5 @@
+import EmailField from "../EmailField";
+
 function LoginModal({
   setActiveModal,
   authErrorMessage,
@@ -27,13 +29,9 @@ function LoginModal({
 
         <form onSubmit={handleLogin}>
           <label>Email</label>
-          <input
-            type="email"
-            placeholder="student@example.com"
+          <EmailField
             value={loginData.email}
-            onChange={(event) =>
-              setLoginData({ ...loginData, email: event.target.value })
-            }
+            onChange={(email) => setLoginData({ ...loginData, email })}
           />
 
           <label>Password</label>

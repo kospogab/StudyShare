@@ -9,7 +9,10 @@
     "import:universities": "node scripts/importUniversities.js",
     "fix:universities": "node scripts/fixUserUniversities.js",
     "backup:db": "node scripts/backupDatabase.js",
-    "restore:db": "node scripts/restoreDatabase.js"
+    "restore:db": "node scripts/restoreDatabase.js",
+    "import:logos": "node scripts/importUniversityLogos.js",
+    "import:photos": "node scripts/importUniversityPhotos.js",
+    "refresh:universities": "node scripts/refreshUniversities.js"
   },
   "keywords": [],
   "author": "",

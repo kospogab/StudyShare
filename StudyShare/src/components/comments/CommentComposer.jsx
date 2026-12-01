@@ -6,8 +6,6 @@ const MAX_LENGTH = 300;
 const ACCEPTED_FILES =
   ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.txt,.zip";
 
-// One-line input for a comment or a reply: grows while typing,
-// Enter sends, Shift+Enter makes a new line, paperclip attaches a file.
 function CommentComposer({
   user,
   onSubmit,
@@ -23,7 +21,6 @@ function CommentComposer({
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  // grow the field up to ~5 lines
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;

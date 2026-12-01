@@ -1,9 +1,10 @@
-// Reusable "Are you sure?" dialog (delete post, log out, ...)
 function ConfirmModal({
   title,
   message,
   confirmLabel,
   confirmClassName = "confirm-delete-btn",
+  secondaryLabel,
+  onSecondary,
   onCancel,
   onConfirm,
 }) {
@@ -17,6 +18,12 @@ function ConfirmModal({
           <button type="button" className="cancel-delete-btn" onClick={onCancel}>
             Cancel
           </button>
+
+          {secondaryLabel && (
+            <button type="button" className="cancel-delete-btn" onClick={onSecondary}>
+              {secondaryLabel}
+            </button>
+          )}
 
           <button type="button" className={confirmClassName} onClick={onConfirm}>
             {confirmLabel}

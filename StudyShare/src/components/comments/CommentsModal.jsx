@@ -4,8 +4,6 @@ import CommentThread from "./CommentThread";
 import CommentComposer from "./CommentComposer";
 import { isSameAuthor } from "./commentUtils";
 
-// Comments window used both for Community posts and for group posts.
-// Group posts have no replies, so they pass allowReplies={false}.
 function CommentsModal({
   postTitle,
   comments = [],
@@ -24,7 +22,6 @@ function CommentsModal({
   const listRef = useRef(null);
   const previousCount = useRef(comments.length);
 
-  // scroll down to a comment that was just added
   useEffect(() => {
     if (comments.length > previousCount.current && listRef.current) {
       listRef.current.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
@@ -32,7 +29,6 @@ function CommentsModal({
     previousCount.current = comments.length;
   }, [comments.length]);
 
-  // Esc closes the window
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key === "Escape") onClose();

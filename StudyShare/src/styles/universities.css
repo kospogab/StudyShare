@@ -1,4 +1,3 @@
-/* ===== Universities page ===== */
 .universities-page {
   padding-bottom: 60px;
 }
@@ -30,10 +29,15 @@
 
 .universities-select {
   height: 56px;
-  padding: 0 14px;
+  padding: 0 46px 0 18px;
+  appearance: none;
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 18px center;
+  background-size: 16px;
   border: 1px solid var(--border-neutral);
   border-radius: 12px;
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--text);
   font: inherit;
   font-size: 14px;
@@ -278,6 +282,53 @@
   font-weight: 800;
 }
 
+.university-badge.has-logo {
+  width: 52px;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid var(--border-neutral);
+}
+
+.university-badge.has-logo.is-light {
+  background: #1f2937;
+  border-color: #1f2937;
+}
+
+.university-badge.has-photo {
+  width: 52px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface-muted);
+}
+
+.university-badge.has-photo img {
+  object-fit: cover;
+}
+
+.university-badge--small.has-photo {
+  padding: 0;
+}
+
+.university-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.university-badge--small {
+  flex-shrink: 0;
+  min-width: 34px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  font-size: 11px;
+}
+
+.university-badge--small.has-logo {
+  padding: 4px;
+}
+
 .university-mine-label {
   display: inline-flex;
   align-items: center;
@@ -378,7 +429,6 @@
   margin: 0 0 18px;
 }
 
-/* ===== University picker (profile, home page): choose only from the list ===== */
 .uni-picker {
   position: relative;
   width: 100%;
@@ -446,12 +496,19 @@
 }
 
 .uni-picker-list li {
-  padding: 9px 12px;
+  padding: 8px 10px;
   border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.uni-picker-text {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  cursor: pointer;
 }
 
 .uni-picker-list li.active {
@@ -477,7 +534,6 @@
   cursor: default;
 }
 
-/* home page search box: let the dropdown go outside the rounded box */
 .search-box {
   overflow: visible;
 }
@@ -491,4 +547,167 @@
   left: -52px;
   right: -24px;
   min-width: 320px;
+}
+
+.university-photo-credit {
+  margin-top: 8px;
+  display: block;
+  max-width: 100%;
+  color: var(--text-subtle);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.university-photo-credit:hover {
+  color: var(--accent-text);
+}
+
+.university-badge--xl {
+  flex-shrink: 0;
+  width: 78px;
+  height: 78px;
+  border-radius: 20px;
+  font-size: 22px;
+}
+
+.university-badge--xl.has-logo {
+  width: 78px;
+  padding: 10px;
+}
+
+.university-badge--xl.has-photo {
+  width: 78px;
+}
+
+.label-hint {
+  margin-left: 6px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.add-university-btn {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.add-university-btn:hover {
+  text-decoration: underline;
+}
+
+
+.study-places {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 14px;
+}
+
+.study-places-title h3 {
+  margin: 6px 0 4px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.study-places-title p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.study-card {
+  padding: 18px 20px;
+  border: 1px solid var(--border-neutral);
+  border-radius: 16px;
+  background: var(--surface);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 22px;
+  align-items: start;
+}
+
+.study-card--main {
+  border-color: var(--accent-border);
+  background: var(--surface-tint);
+}
+
+.study-card-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.study-card-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.study-card-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-neutral);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.study-card-remove:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.study-card .study-year-options {
+  margin-bottom: 0;
+}
+
+.profile-form .study-card > label {
+  align-self: center;
+  margin: 0;
+}
+
+.study-places .add-university-btn {
+  padding: 14px;
+  justify-self: stretch;
+  justify-content: center;
+  border: 1.5px dashed var(--border-neutral);
+  border-radius: 14px;
+}
+
+.study-places .add-university-btn:hover {
+  border-color: var(--accent);
+  text-decoration: none;
+}
+
+.study-places .add-university-btn .label-hint {
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .study-card {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
 }

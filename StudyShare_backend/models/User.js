@@ -1,5 +1,17 @@
 const mongoose = require("mongoose");
 
+const STUDY_YEARS = ["", "1", "2", "3", "4", "5", "6"];
+
+const studyPlaceSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    fieldOfStudy: { type: String, default: "", trim: true, maxlength: 100 },
+    specialization: { type: String, default: "", trim: true, maxlength: 100 },
+    studyYear: { type: String, enum: STUDY_YEARS, default: "" },
+  },
+  { _id: false },
+);
+
 const userSchema = new mongoose.Schema(
   {
     fullName: {
@@ -25,6 +37,11 @@ const userSchema = new mongoose.Schema(
     university: {
       type: String,
       default: "",
+    },
+
+    extraUniversities: {
+      type: [studyPlaceSchema],
+      default: [],
     },
 
     fieldOfStudy: {

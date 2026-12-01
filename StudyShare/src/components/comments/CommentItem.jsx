@@ -4,8 +4,6 @@ import Avatar from "../Avatar";
 import { formatPostTime } from "../../utils/formatPostTime";
 import { renderCommentText } from "../../utils/renderCommentText";
 
-// One comment or reply. "grouped" = same author as the message right above,
-// then the avatar and the name are hidden so the messages read as one block.
 function CommentItem({
   item,
   grouped = false,
@@ -18,7 +16,6 @@ function CommentItem({
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-  // "Delete" asks for a second click; the question disappears after 3 seconds
   useEffect(() => {
     if (!confirmingDelete) return;
     const timer = setTimeout(() => setConfirmingDelete(false), 3000);

@@ -1,4 +1,3 @@
-// "Łódź" -> "lodz": lets users search without Polish letters
 export const simplify = (text = "") =>
   text
     .toLowerCase()
@@ -6,3 +5,6 @@ export const simplify = (text = "") =>
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .trim();
+
+export const photoCreditText = (credit) =>
+  credit ? `Photo: ${credit.author} · ${credit.license} · Wikimedia Commons` : "";

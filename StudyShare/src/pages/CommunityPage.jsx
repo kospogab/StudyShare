@@ -30,7 +30,6 @@ function CommunityPage({
   showToast,
   currentTime,
 }) {
-  // links like /community?filter=notes or /community?search=Politechnika open the page already filtered
   const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get("search") || "");
   const [activeFilters, setActiveFilters] = useState(() => {

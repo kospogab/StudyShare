@@ -3,11 +3,12 @@ const User = require("../models/User");
 const Post = require("../models/Post");
 const Group = require("../models/Group");
 const GroupPost = require("../models/GroupPost");
-const { validateUniversity } = require("../services/universityLookup");
+const { validateUniversity, validateExtraUniversities } = require("../services/universityLookup");
+const { findUniversityGroups, universitiesOf } = require("../services/universityGroups");
 
 const updateProfile = async (req, res) => {
   try {
-    const { fullName, university, fieldOfStudy, specialization, studyYear } =
+    const { fullName, university, extraUniversities, fieldOfStudy, specialization, studyYear } =
       req.body;
 
     const user = await User.findById(req.user._id);
@@ -22,16 +23,28 @@ const updateProfile = async (req, res) => {
       user.fullName = fullName;
     }
 
-    // only universities from the official register can be saved
     const universityCheck = await validateUniversity(university);
 
     if (!universityCheck.ok) {
       return res.status(400).json({ message: universityCheck.message });
     }
 
+    const previousUniversities = universitiesOf(user);
+
     if (universityCheck.value !== undefined) {
       user.university = universityCheck.value;
     }
+
+    const extraCheck = await validateExtraUniversities(
+      extraUniversities === undefined ? user.extraUniversities : extraUniversities,
+      user.university,
+    );
+
+    if (!extraCheck.ok) {
+      return res.status(400).json({ message: extraCheck.message });
+    }
+
+    user.extraUniversities = user.university ? extraCheck.value : [];
 
     if (fieldOfStudy !== undefined) {
       user.fieldOfStudy = fieldOfStudy;
@@ -57,6 +70,17 @@ const updateProfile = async (req, res) => {
 
     const updatedUser = await user.save();
 
+    const currentUniversities = universitiesOf(updatedUser);
+    const droppedUniversities = previousUniversities.filter((name) => !currentUniversities.includes(name));
+    const droppedGroups = await findUniversityGroups(droppedUniversities);
+
+    if (droppedGroups.length > 0) {
+      await Group.updateMany(
+        { _id: { $in: droppedGroups.map((group) => group._id) } },
+        { $pull: { members: updatedUser._id } },
+      );
+    }
+
     return res.status(200).json({
       message: "Profile updated successfully",
       user: {
@@ -64,6 +88,7 @@ const updateProfile = async (req, res) => {
         fullName: updatedUser.fullName,
         email: updatedUser.email,
         university: updatedUser.university,
+        extraUniversities: updatedUser.extraUniversities,
         fieldOfStudy: updatedUser.fieldOfStudy,
         specialization: updatedUser.specialization,
         studyYear: updatedUser.studyYear,
@@ -366,8 +391,10 @@ const deleteAccount = async (req, res) => {
   try {
     const userId = req.user._id.toString();
 
-    // remove this user only from users who actually have them as friend / request
-    // (so updatedAt of other users does not change)
+    if (req.user.role === "admin") {
+      return res.status(400).json({ message: "The StudyShare admin account cannot be deleted" });
+    }
+
     await User.updateMany(
       {
         $or: [
@@ -385,7 +412,6 @@ const deleteAccount = async (req, res) => {
       }
     );
 
-    // groups owned by this user are deleted together with their posts
     const ownedGroups = await Group.find({ owner: userId }).select("_id");
     const ownedGroupIds = ownedGroups.map((group) => group._id);
 
@@ -411,7 +437,6 @@ const deleteAccount = async (req, res) => {
       }
     );
 
-    // the user's own posts in Community (and remove them from other users' saved posts)
     const ownPosts = await Post.find({ author: userId }).select("_id");
     const ownPostIds = ownPosts.map((post) => post._id);
 

@@ -1,15 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PiUsersThreeBold } from "react-icons/pi";
-import { FiPlus } from "react-icons/fi";
+import { FiPlus, FiCheckCircle } from "react-icons/fi";
 import { API_URL } from "../../config";
 import Avatar from "../Avatar";
+import UniversityLogo from "../UniversityLogo";
+import ConfirmModal from "../modals/ConfirmModal";
+import { placeName } from "../../utils/studyPlaces";
 import { plural, countComments, countLikes } from "../../utils/counts";
+import { POPULAR_TOPICS, MIN_POSTS_FOR_TRENDING } from "../../data/popularTopics";
 
 const idOf = (value) => (value?._id || value?.id || value || "").toString();
 
-// Right column of the Community page. Everything here is calculated from real data:
-// public groups from the server, topics and contributors from the loaded posts.
+const logoOf = (group) => {
+  const filePath = group.avatar?.filePath || "";
+  return {
+    name: group.name,
+    logo: filePath.startsWith("/logos/") ? filePath : "",
+    photo: filePath.startsWith("/photos/") ? filePath : "",
+  };
+};
+
 function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, showToast }) {
   const navigate = useNavigate();
   const [groups, setGroups] = useState([]);
@@ -17,8 +28,15 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
   const [showAllTags, setShowAllTags] = useState(false);
   const [showAllContributors, setShowAllContributors] = useState(false);
   const [joiningId, setJoiningId] = useState(null);
+  const [leavingGroup, setLeavingGroup] = useState(null);
+  const [universityGroupState, setUniversityGroupState] = useState({ key: "", groups: [] });
 
   const userId = user?.id || user?._id;
+  const universitiesKey = [user?.university, ...(user?.extraUniversities || []).map(placeName)]
+    .filter(Boolean)
+    .join("|");
+  const universityGroups =
+    universitiesKey && universityGroupState.key === universitiesKey ? universityGroupState.groups : [];
 
   useEffect(() => {
     let cancelled = false;
@@ -37,13 +55,39 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
     };
   }, []);
 
+  useEffect(() => {
+    if (!universitiesKey) return undefined;
+    let cancelled = false;
+
+    fetch(`${API_URL}/api/groups/my-universities`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem("studyshare_token")}` },
+    })
+      .then((response) => (response.ok ? response.json() : { groups: [] }))
+      .then((data) => {
+        if (!cancelled) setUniversityGroupState({ key: universitiesKey, groups: data.groups || [] });
+      })
+      .catch(() => {
+        if (!cancelled) setUniversityGroupState({ key: universitiesKey, groups: [] });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [universitiesKey]);
+
+  const updateGroupMembers = (groupId, change) => {
+    const update = (item) => (item._id === groupId ? { ...item, members: change(item.members || []) } : item);
+    setGroups((prev) => prev.map(update));
+    setUniversityGroupState((prev) => ({ ...prev, groups: prev.groups.map(update) }));
+  };
+
   const isMember = (group) =>
     Boolean(userId) &&
     (idOf(group.owner) === userId || group.members?.some((member) => idOf(member) === userId));
 
   const memberCount = (group) => {
     const ids = new Set((group.members || []).map(idOf));
-    ids.add(idOf(group.owner));
+    if (!group.university) ids.add(idOf(group.owner));
     return ids.size;
   };
 
@@ -70,13 +114,7 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
         return;
       }
 
-      setGroups((prev) =>
-        prev.map((item) =>
-          item._id === group._id
-            ? { ...item, members: [...(item.members || []), { _id: userId }] }
-            : item,
-        ),
-      );
+      updateGroupMembers(group._id, (members) => [...members, { _id: userId }]);
       showToast(`You joined ${group.name}!`);
     } catch {
       showToast("Server connection error. Check if backend is running.", "error");
@@ -85,7 +123,32 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
     }
   };
 
-  // hashtags used in posts, most popular first
+  const handleLeave = async () => {
+    const group = leavingGroup;
+    setLeavingGroup(null);
+    setJoiningId(group._id);
+
+    try {
+      const response = await fetch(`${API_URL}/api/groups/${group._id}/leave`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("studyshare_token")}` },
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showToast(data.message || "Could not leave the group", "error");
+        return;
+      }
+
+      updateGroupMembers(group._id, (members) => members.filter((member) => idOf(member) !== userId));
+      showToast(`You left ${group.name}`);
+    } catch {
+      showToast("Server connection error. Check if backend is running.", "error");
+    } finally {
+      setJoiningId(null);
+    }
+  };
+
   const topics = useMemo(() => {
     const counts = new Map();
     for (const post of posts) {
@@ -94,10 +157,14 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
         counts.set(clean, (counts.get(clean) || 0) + 1);
       }
     }
-    return [...counts].sort((a, b) => b[1] - a[1]).map(([tag, count]) => ({ tag, count }));
+    const curated = POPULAR_TOPICS.map((tag, order) => ({ tag, count: counts.get(tag) || 0, order }));
+    const organic = [...counts]
+      .filter(([tag, count]) => count >= MIN_POSTS_FOR_TRENDING && !POPULAR_TOPICS.includes(tag))
+      .map(([tag, count]) => ({ tag, count, order: POPULAR_TOPICS.length }));
+
+    return [...curated, ...organic].sort((a, b) => b.count - a.count || a.order - b.order);
   }, [posts]);
 
-  // points: 10 per post, 2 per like received, 1 per comment received
   const contributors = useMemo(() => {
     const byAuthor = new Map();
     for (const post of posts) {
@@ -117,45 +184,95 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
 
   return (
     <aside className="community-sidebar">
-      <div className="sidebar-card join-card">
-        <h2>Join a group</h2>
+      {universityGroups.length > 0 ? (
+        <div className="sidebar-card join-card">
+          <h2>{universityGroups.length > 1 ? "Your university groups" : "Your university group"}</h2>
 
-        <div className="join-group-box">
-          <div className="join-group-icon">
-            <PiUsersThreeBold />
+          <p className="uni-groups-by">
+            Official groups by
+            <Avatar user={universityGroups[0].owner} size={18} />
+            <strong>{universityGroups[0].owner?.fullName}</strong>
+            {universityGroups[0].owner?.role === "admin" && (
+              <FiCheckCircle className="verified-icon" title="Official account" />
+            )}
+          </p>
+
+          <div className="uni-groups-list">
+            {universityGroups.map((group) => (
+              <div className="uni-group-row" key={group._id}>
+                <UniversityLogo university={logoOf(group)} />
+
+                <div className="uni-group-info">
+                  <h3>{group.name}</h3>
+                  <p>{plural(memberCount(group), "member")}</p>
+
+                  <div className="uni-group-actions">
+                    {isMember(group) ? (
+                      <>
+                        <button type="button" onClick={() => navigate(`/groups/${group._id}`)}>
+                          Open group
+                        </button>
+                        <button
+                          type="button"
+                          className="uni-group-leave"
+                          disabled={joiningId === group._id}
+                          onClick={() => setLeavingGroup(group)}
+                        >
+                          Leave
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" disabled={joiningId === group._id} onClick={() => handleJoin(group)}>
+                        {joiningId === group._id ? "Joining..." : "Join group"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
-
-          {featuredGroup ? (
-            <div className="join-group-content">
-              <h3>{featuredGroup.name}</h3>
-              <p>
-                {plural(memberCount(featuredGroup), "member")}
-              </p>
-              <p>{featuredGroup.description || "Share materials, ask questions and collaborate with peers."}</p>
-
-              <button
-                type="button"
-                disabled={joiningId === featuredGroup._id}
-                onClick={() => handleJoin(featuredGroup)}
-              >
-                {joiningId === featuredGroup._id ? "Joining..." : "Join group"}
-              </button>
-            </div>
-          ) : (
-            <div className="join-group-content">
-              <h3>Start your own group</h3>
-              <p>Invite friends from your program and share materials together.</p>
-
-              <button
-                type="button"
-                onClick={() => (user ? navigate("/profile?tab=groups") : onRequireLogin())}
-              >
-                Create group
-              </button>
-            </div>
-          )}
         </div>
-      </div>
+      ) : (
+        <div className="sidebar-card join-card">
+          <h2>Join a group</h2>
+
+          <div className="join-group-box">
+            <div className="join-group-icon">
+              <PiUsersThreeBold />
+            </div>
+
+            {featuredGroup ? (
+              <div className="join-group-content">
+                <h3>{featuredGroup.name}</h3>
+                <p>
+                  {plural(memberCount(featuredGroup), "member")}
+                </p>
+                <p>{featuredGroup.description || "Share materials, ask questions and collaborate with peers."}</p>
+
+                <button
+                  type="button"
+                  disabled={joiningId === featuredGroup._id}
+                  onClick={() => handleJoin(featuredGroup)}
+                >
+                  {joiningId === featuredGroup._id ? "Joining..." : "Join group"}
+                </button>
+              </div>
+            ) : (
+              <div className="join-group-content">
+                <h3>Start your own group</h3>
+                <p>Invite friends from your program and share materials together.</p>
+
+                <button
+                  type="button"
+                  onClick={() => (user ? navigate("/profile?tab=groups") : onRequireLogin())}
+                >
+                  Create group
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="sidebar-card">
         <div className="sidebar-title-row">
@@ -220,10 +337,11 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
                 type="button"
                 key={tag}
                 className={activeTag === tag ? "active" : ""}
-                title={`${count} ${count === 1 ? "post" : "posts"}`}
+                title={count ? plural(count, "post") : "No posts yet — be the first"}
                 onClick={() => onTagClick(activeTag === tag ? "" : tag)}
               >
                 {tag}
+                {count > 0 && <span className="topic-count">{count}</span>}
               </button>
             ))}
           </div>
@@ -253,6 +371,17 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
           ))
         )}
       </div>
+
+      {leavingGroup && (
+        <ConfirmModal
+          title="Leave group?"
+          message={`You will stop seeing posts from ${leavingGroup.name}. You can join again at any time.`}
+          confirmLabel="Leave"
+          confirmClassName="confirm-leave-btn"
+          onCancel={() => setLeavingGroup(null)}
+          onConfirm={handleLeave}
+        />
+      )}
     </aside>
   );
 }

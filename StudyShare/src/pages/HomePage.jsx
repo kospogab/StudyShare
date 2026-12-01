@@ -17,7 +17,6 @@ function HomePage({
   handleGetStarted,
   posts = [],
 }) {
-  // the 3 newest posts that have an attached file
   const recentResources = posts.filter((post) => post.file?.filePath).slice(0, 3);
 
   return (
