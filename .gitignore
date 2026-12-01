@@ -23,3 +23,7 @@ Thumbs.db
 # editor
 .vscode/
 .idea/
+
+# database backups (contain emails and password hashes)
+backups/
+*/backups/

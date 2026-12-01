@@ -1,4 +1,5 @@
 import { API_URL } from "../../config";
+import UniversityPicker from "../UniversityPicker";
 
 function ProfileInfoTab({
   user,
@@ -61,16 +62,11 @@ function ProfileInfoTab({
         <input type="email" value={user.email} disabled />
 
         <label>University</label>
-        <input
-          type="text"
-          placeholder="Example: University of Warsaw"
+        <UniversityPicker
+          className="uni-picker--form"
+          placeholder="Start typing, e.g. Politechnika Warszawska"
           value={profileData.university}
-          onChange={(event) =>
-            setProfileData({
-              ...profileData,
-              university: event.target.value,
-            })
-          }
+          onChange={(university) => setProfileData({ ...profileData, university })}
         />
 
         <label>Field of study</label>

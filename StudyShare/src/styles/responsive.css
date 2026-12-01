@@ -1,0 +1,264 @@
+/* ===== Smaller screens =====
+   The design was made for 1920px (Figma). These rules keep the same look
+   but let the layout shrink on laptops (1280-1600px), tablets and phones. */
+
+.user-name,
+.logout-btn,
+.login-btn,
+.signup-btn,
+.nav-link {
+  white-space: nowrap;
+}
+
+/* modals never wider than the screen */
+.auth-modal,
+.create-post-modal,
+.confirm-modal,
+.group-modal,
+.notifications-dropdown {
+  max-width: calc(100vw - 32px);
+}
+
+.auth-modal,
+.group-modal {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+/* ---------- laptops ---------- */
+@media (max-width: 1680px) {
+  .header {
+    padding: 0 56px;
+  }
+
+  .nav {
+    margin-left: auto;
+    margin-right: 48px;
+    gap: 44px;
+  }
+
+  .header-actions {
+    gap: 18px;
+  }
+
+  .main {
+    padding: 36px 56px 0;
+  }
+
+  .community-page {
+    padding: 38px 56px 0;
+    gap: 48px;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 480px);
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 640px);
+    gap: 48px;
+  }
+
+  .hero-description,
+  .how-subtitle {
+    width: auto;
+    max-width: 590px;
+  }
+
+  .search-box {
+    width: 100%;
+    max-width: 835px;
+  }
+
+  .input-item {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+    padding: 0 16px;
+    gap: 12px;
+  }
+
+  .get-started-btn {
+    width: auto;
+    height: 60px;
+    padding: 0 24px;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .how-card {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+  }
+
+  .steps {
+    height: auto;
+  }
+
+  .step {
+    padding: 8px 16px 12px;
+  }
+
+  .step h3 {
+    white-space: normal;
+  }
+
+  .find-items {
+    flex-wrap: wrap;
+    gap: 12px 20px;
+  }
+
+  .features,
+  .resources {
+    gap: 24px;
+  }
+
+  .feature-card {
+    height: auto;
+    min-height: 154px;
+    padding: 28px 32px;
+    gap: 28px;
+  }
+
+  .feature-card p {
+    width: auto;
+  }
+
+  .community-tabs {
+    gap: 14px;
+  }
+
+  .community-tab {
+    min-width: 0;
+    padding: 0 18px;
+  }
+}
+
+/* ---------- small laptops / tablets ---------- */
+@media (max-width: 1200px) {
+  .header {
+    padding: 0 32px;
+  }
+
+  .nav {
+    margin-right: 24px;
+    gap: 28px;
+  }
+
+  .user-name {
+    display: none;
+  }
+
+  .main {
+    padding: 28px 32px 0;
+  }
+
+  .community-page {
+    padding: 28px 32px 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .community-sidebar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: start;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .features,
+  .resources {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+
+/* ---------- phones ---------- */
+@media (max-width: 760px) {
+  .header {
+    height: auto;
+    padding: 12px 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .logo {
+    font-size: 24px;
+  }
+
+  .nav {
+    order: 3;
+    width: 100%;
+    margin: 0;
+    justify-content: space-around;
+    gap: 12px;
+  }
+
+  .main,
+  .community-page {
+    padding: 20px 16px 0;
+  }
+
+  .hero-title,
+  .community-header h1,
+  .universities-header h1 {
+    font-size: 38px;
+    letter-spacing: -1px;
+  }
+
+  .community-header p br,
+  .how-subtitle br {
+    display: none;
+  }
+
+  .search-box {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+  }
+
+  .input-item {
+    height: 56px;
+  }
+
+  .divider {
+    width: 100%;
+    height: 1px;
+  }
+
+  .get-started-btn {
+    height: 54px;
+    margin: 8px 0 0;
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .step-bordered {
+    border-left: none;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  .how-card {
+    padding: 32px 18px 20px;
+  }
+
+  .community-search-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .community-tab {
+    flex: 1 1 calc(50% - 14px);
+  }
+
+  .join-group-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* dark theme: darker backdrop behind modal windows */
+[data-theme="dark"] .modal-overlay {
+  background: rgba(0, 0, 0, 0.6);
+}

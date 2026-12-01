@@ -3,6 +3,7 @@ const {
   createGroup,
   getMyGroups,
   getPublicGroups,
+  joinPublicGroup,
   joinGroupByInvite,
   deleteGroup,
   leaveGroup,
@@ -32,6 +33,7 @@ router.post("/", protect, upload.single("avatar"), createGroup);
 router.get("/my", protect, getMyGroups);
 router.get("/public", getPublicGroups);
 router.post("/join/:inviteCode", protect, joinGroupByInvite);
+router.post("/:id/join", protect, joinPublicGroup);
 router.delete("/:id", protect, deleteGroup);
 router.post("/:id/leave", protect, leaveGroup);
 router.put("/:id", protect, upload.single("avatar"), updateGroup);

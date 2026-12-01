@@ -10,6 +10,7 @@ function PostCard({
   title,
   text,
   tags,
+  onTagClick,
   comments,
   likes,
   hasFile,
@@ -57,7 +58,14 @@ function PostCard({
 
         <div className="post-tags">
           {tags.map((tag) => (
-            <span key={tag}>{tag}</span>
+            <button
+              type="button"
+              key={tag}
+              title={`Show posts with ${tag}`}
+              onClick={() => onTagClick?.(tag.toLowerCase())}
+            >
+              {tag}
+            </button>
           ))}
         </div>
 

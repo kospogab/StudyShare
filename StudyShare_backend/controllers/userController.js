@@ -3,6 +3,7 @@ const User = require("../models/User");
 const Post = require("../models/Post");
 const Group = require("../models/Group");
 const GroupPost = require("../models/GroupPost");
+const { validateUniversity } = require("../services/universityLookup");
 
 const updateProfile = async (req, res) => {
   try {
@@ -21,8 +22,15 @@ const updateProfile = async (req, res) => {
       user.fullName = fullName;
     }
 
-    if (university !== undefined) {
-      user.university = university;
+    // only universities from the official register can be saved
+    const universityCheck = await validateUniversity(university);
+
+    if (!universityCheck.ok) {
+      return res.status(400).json({ message: universityCheck.message });
+    }
+
+    if (universityCheck.value !== undefined) {
+      user.university = universityCheck.value;
     }
 
     if (fieldOfStudy !== undefined) {
@@ -358,27 +366,60 @@ const deleteAccount = async (req, res) => {
   try {
     const userId = req.user._id.toString();
 
+    // remove this user only from users who actually have them as friend / request
+    // (so updatedAt of other users does not change)
     await User.updateMany(
-      {},
+      {
+        $or: [
+          { friends: userId },
+          { friendRequestsReceived: userId },
+          { friendRequestsSent: userId },
+        ],
+      },
       {
         $pull: {
           friends: userId,
           friendRequestsReceived: userId,
           friendRequestsSent: userId,
-          savedPosts: userId,
         },
       }
     );
 
+    // groups owned by this user are deleted together with their posts
+    const ownedGroups = await Group.find({ owner: userId }).select("_id");
+    const ownedGroupIds = ownedGroups.map((group) => group._id);
+
+    await GroupPost.deleteMany({
+      $or: [{ group: { $in: ownedGroupIds } }, { author: userId }],
+    });
+    await Group.deleteMany({ _id: { $in: ownedGroupIds } });
+
     await Group.updateMany(
-      {},
+      {
+        $or: [
+          { members: userId },
+          { invitedUsers: userId },
+          { pendingInvites: userId },
+        ],
+      },
       {
         $pull: {
           members: userId,
           invitedUsers: userId,
+          pendingInvites: userId,
         },
       }
     );
+
+    // the user's own posts in Community (and remove them from other users' saved posts)
+    const ownPosts = await Post.find({ author: userId }).select("_id");
+    const ownPostIds = ownPosts.map((post) => post._id);
+
+    await User.updateMany(
+      { savedPosts: { $in: ownPostIds } },
+      { $pull: { savedPosts: { $in: ownPostIds } } },
+    );
+    await Post.deleteMany({ _id: { $in: ownPostIds } });
 
     await User.findByIdAndDelete(userId);
 

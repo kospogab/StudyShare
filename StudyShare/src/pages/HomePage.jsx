@@ -1,10 +1,25 @@
+import { Link } from "react-router-dom";
+import { FiDownload } from "react-icons/fi";
+import { API_URL } from "../config";
+import { formatPostTime } from "../utils/formatPostTime";
+import UniversityPicker from "../components/UniversityPicker";
+
+const fileExtension = (name = "") => {
+  const parts = name.split(".");
+  return parts.length > 1 ? parts.pop().toUpperCase() : "FILE";
+};
+
 function HomePage({
   university,
   setUniversity,
   fieldOfStudy,
   setFieldOfStudy,
   handleGetStarted,
+  posts = [],
 }) {
+  // the 3 newest posts that have an attached file
+  const recentResources = posts.filter((post) => post.file?.filePath).slice(0, 3);
+
   return (
     <>
       <section className="hero">
@@ -27,16 +42,20 @@ function HomePage({
             from your faculty and across Poland.
           </p>
 
-          <div className="search-box">
+          <form
+            className="search-box"
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleGetStarted();
+            }}
+          >
             <div className="input-item">
               <span className="select-icon">🏛️</span>
-              <input
-                type="text"
+              <UniversityPicker
+                className="uni-picker--hero"
                 placeholder="University name"
                 value={university}
-                onChange={(event) =>
-                  setUniversity(event.target.value)
-                }
+                onChange={setUniversity}
               />
             </div>
 
@@ -48,19 +67,14 @@ function HomePage({
                 type="text"
                 placeholder="Field of study"
                 value={fieldOfStudy}
-                onChange={(event) =>
-                  setFieldOfStudy(event.target.value)
-                }
+                onChange={(event) => setFieldOfStudy(event.target.value)}
               />
             </div>
 
-            <button
-              className="get-started-btn"
-              onClick={handleGetStarted}
-            >
+            <button type="submit" className="get-started-btn">
               Get started
             </button>
-          </div>
+          </form>
         </div>
 
         <div className="how-card">
@@ -69,13 +83,13 @@ function HomePage({
           <h2>How StudyShare works</h2>
 
           <p className="how-subtitle">
-            Find your university, join your program, and access useful
+            Find your university, join your program, and access useful{" "}
             <br />
             materials in minutes.
           </p>
 
           <div className="steps">
-            <div className="step">
+            <Link to="/universities" className="step">
               <div className="step-icon">🏛️</div>
 
               <div className="step-heading">
@@ -88,9 +102,9 @@ function HomePage({
                 <br />
                 in Poland.
               </p>
-            </div>
+            </Link>
 
-            <div className="step step-bordered">
+            <Link to="/community" className="step step-bordered">
               <div className="step-icon">👥</div>
 
               <div className="step-heading">
@@ -103,9 +117,9 @@ function HomePage({
                 <br />
                 your faculty and year.
               </p>
-            </div>
+            </Link>
 
-            <div className="step step-bordered">
+            <Link to="/community?filter=notes" className="step step-bordered">
               <div className="step-icon">✅</div>
 
               <div className="step-heading">
@@ -120,38 +134,38 @@ function HomePage({
                 <br />
                 exam materials.
               </p>
-            </div>
+            </Link>
           </div>
 
           <div className="find-section">
             <h3>What you can find</h3>
 
             <div className="find-items">
-              <div className="find-item">
+              <Link to="/community?filter=notes" className="find-item">
                 <span className="find-icon">▤</span>
                 <span>Notes</span>
-              </div>
+              </Link>
 
               <span className="find-separator"></span>
 
-              <div className="find-item">
+              <Link to="/community?search=pptx" className="find-item">
                 <span className="find-icon">▱</span>
                 <span>Presentations</span>
-              </div>
+              </Link>
 
               <span className="find-separator"></span>
 
-              <div className="find-item">
+              <Link to="/community?filter=exam" className="find-item">
                 <span className="find-icon">◇</span>
                 <span>Exam materials</span>
-              </div>
+              </Link>
 
               <span className="find-separator"></span>
 
-              <div className="find-item">
+              <Link to="/community" className="find-item">
                 <span className="find-icon">♙</span>
                 <span>Student community</span>
-              </div>
+              </Link>
             </div>
           </div>
         </div>
@@ -192,39 +206,42 @@ function HomePage({
       </section>
 
       <section className="resources-section">
-        <h2>Recent resources</h2>
-
-        <div className="resources">
-          <div className="resource-card">
-            <div className="resource-icon">▤</div>
-            <div className="resource-info">
-              <h3>Algorithms notes</h3>
-              <p>DOCX</p>
-            </div>
-            <span className="resource-time">2h ago</span>
-            <span className="download-icon">⇩</span>
-          </div>
-
-          <div className="resource-card">
-            <div className="resource-icon">▤</div>
-            <div className="resource-info">
-              <h3>Database presentation</h3>
-              <p>PPTX</p>
-            </div>
-            <span className="resource-time">2h ago</span>
-            <span className="download-icon">⇩</span>
-          </div>
-
-          <div className="resource-card">
-            <div className="resource-icon">▤</div>
-            <div className="resource-info">
-              <h3>Math summary</h3>
-              <p>PDF</p>
-            </div>
-            <span className="resource-time">2h ago</span>
-            <span className="download-icon">⇩</span>
-          </div>
+        <div className="resources-title-row">
+          <h2>Recent resources</h2>
+          <Link to="/community" className="resources-all-link">
+            View all
+          </Link>
         </div>
+
+        {recentResources.length > 0 ? (
+          <div className="resources">
+            {recentResources.map((post) => (
+              <a
+                key={post._id}
+                className="resource-card"
+                href={`${API_URL}/api/posts/${post._id}/download`}
+                title={`Download ${post.file.originalName}`}
+              >
+                <div className="resource-icon">▤</div>
+                <div className="resource-info">
+                  <h3>{post.title}</h3>
+                  <p>
+                    {fileExtension(post.file.originalName)} · {post.file.originalName}
+                  </p>
+                </div>
+                <span className="resource-time">{formatPostTime(post.createdAt)}</span>
+                <span className="download-icon">
+                  <FiDownload />
+                </span>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <div className="resources-empty">
+            No files shared yet.{" "}
+            <Link to="/community">Be the first to upload your notes →</Link>
+          </div>
+        )}
       </section>
     </>
   );
