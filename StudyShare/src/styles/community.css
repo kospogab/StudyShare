@@ -1,0 +1,219 @@
+/* ===== Community page: search, tags, sidebar with real data ===== */
+
+/* search field + "Create post" (the separate Search button was removed: search is instant) */
+.community-search-row {
+  grid-template-columns: minmax(0, 1fr) 180px;
+}
+
+.community-search-box {
+  background: var(--surface);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.community-search-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0, 101, 255, 0.12);
+}
+
+.community-search-clear {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.community-search-clear svg {
+  width: 16px;
+  height: 16px;
+}
+
+.community-search-clear:hover {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.community-create-btn {
+  transition: 0.15s ease;
+}
+
+.community-create-btn:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.community-tab {
+  transition: 0.15s ease;
+}
+
+.community-tab:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.community-results-info {
+  margin: 18px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.community-results-info button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* hashtags are buttons now: click = search by this tag */
+.post-tags button,
+.community-tags button {
+  border: 1px solid transparent;
+  font-family: inherit;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.post-tags button:hover,
+.community-tags button:hover,
+.community-tags button.active {
+  border-color: var(--accent);
+}
+
+.community-tags button.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* posts: soft hover */
+.community-post {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.community-post:hover {
+  border-color: var(--border);
+  box-shadow: 0 10px 30px rgba(var(--shadow-rgb), 0.06);
+}
+
+/* sidebar */
+.sidebar-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.join-group-content h3 {
+  color: var(--text);
+}
+
+.join-group-content button {
+  width: 100%;
+  max-width: 270px;
+  transition: background 0.15s ease;
+}
+
+.join-group-content button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.join-group-content button:disabled,
+.group-item button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.group-item {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 14px;
+}
+
+.group-item-info {
+  min-width: 0;
+}
+
+.group-item h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.group-item button {
+  width: auto;
+  min-width: 88px;
+  height: 38px;
+  padding: 0 16px;
+  font-size: 15px;
+  transition: 0.15s ease;
+}
+
+.group-item button:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.group-item button.is-member {
+  border-color: var(--border);
+  background: var(--surface-tint);
+  color: var(--text-muted);
+}
+
+.group-item button.is-member:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.sidebar-link-btn {
+  margin-top: 16px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.contributor-item {
+  grid-template-columns: 22px 30px minmax(0, 1fr) auto;
+}
+
+.contributor-item h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.contributor-place {
+  color: var(--text-subtle);
+}
+
+.contributor-place.place-1 {
+  color: #e6c800;
+}
+
+.contributor-place.place-2 {
+  color: var(--text-muted);
+}
+
+.contributor-place.place-3 {
+  color: var(--warning);
+}

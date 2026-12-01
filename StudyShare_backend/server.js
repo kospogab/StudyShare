@@ -7,10 +7,13 @@ const userRoutes = require("./routes/userRoutes");
 const authRoutes = require("./routes/authRoutes");
 const postRoutes = require("./routes/postRoutes");
 const groupRoutes = require("./routes/groupRoutes");
+const universityRoutes = require("./routes/universityRoutes");
+const { importUniversitiesIfEmpty } = require("./services/universityImport");
 
 dotenv.config();
 
-connectDB();
+// after connecting: on an empty database download the list of universities
+connectDB().then(importUniversitiesIfEmpty);
 
 const app = express();
 
@@ -34,6 +37,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/groups", groupRoutes);
+app.use("/api/universities", universityRoutes);
 
 const PORT = process.env.PORT || 5000;
 

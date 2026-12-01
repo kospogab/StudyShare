@@ -86,8 +86,8 @@ const getPublicGroups = async (req, res) => {
     const groups = await Group.find({
       privacy: "public",
     })
-      .populate("owner", "fullName email avatar")
-      .populate("members", "fullName email avatar")
+      .populate("owner", "fullName avatar")
+      .populate("members", "fullName avatar")
       .sort({ createdAt: -1 });
 
     return res.status(200).json(groups);
@@ -157,6 +157,8 @@ const deleteGroup = async (req, res) => {
       });
     }
 
+    // remove the group's posts too, otherwise they stay in the database forever
+    await GroupPost.deleteMany({ group: groupId });
     await Group.findByIdAndDelete(groupId);
 
     return res.status(200).json({
@@ -612,11 +614,12 @@ const toggleGroupPostLike = async (req, res) => {
       post.likedBy = post.likedBy.filter(
         (userId) => userId.toString() !== req.user._id.toString(),
       );
-      post.likes = Math.max(0, post.likes - 1);
     } else {
       post.likedBy.push(req.user._id);
-      post.likes += 1;
     }
+
+    // the number of likes is always the number of people who liked
+    post.likes = post.likedBy.length;
 
     await post.save();
 
@@ -1006,10 +1009,47 @@ const declineGroupInvite = async (req, res) => {
   }
 };
 
+// Join a public group directly (no invite needed)
+const joinPublicGroup = async (req, res) => {
+  try {
+    const group = await Group.findById(req.params.id);
+
+    if (!group || group.privacy !== "public") {
+      return res.status(404).json({
+        message: "Public group not found",
+      });
+    }
+
+    const userId = req.user._id.toString();
+    const alreadyMember =
+      group.owner.toString() === userId ||
+      group.members.some((memberId) => memberId.toString() === userId);
+
+    if (!alreadyMember) {
+      group.members.push(req.user._id);
+      group.pendingInvites = group.pendingInvites.filter(
+        (invitedId) => invitedId.toString() !== userId,
+      );
+      await group.save();
+    }
+
+    return res.status(200).json({
+      message: alreadyMember ? "You are already a member" : "Joined the group",
+      groupId: group._id,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error while joining group",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   createGroup,
   getMyGroups,
   getPublicGroups,
+  joinPublicGroup,
   joinGroupByInvite,
   deleteGroup,
   leaveGroup,

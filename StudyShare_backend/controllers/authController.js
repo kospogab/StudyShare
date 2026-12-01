@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { validateUniversity } = require("../services/universityLookup");
 
 const generateToken = (userId) => {
   return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
@@ -32,13 +33,20 @@ const registerUser = async (req, res) => {
       });
     }
 
+    // only universities from the official register can be saved
+    const universityCheck = await validateUniversity(university);
+
+    if (!universityCheck.ok) {
+      return res.status(400).json({ message: universityCheck.message });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await User.create({
       fullName,
       email,
       password: hashedPassword,
-      university,
+      university: universityCheck.value || "",
       fieldOfStudy,
     });
 

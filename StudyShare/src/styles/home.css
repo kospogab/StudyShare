@@ -1,0 +1,127 @@
+/* ===== Home page: clickable cards and real "Recent resources" ===== */
+
+.search-box {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(0, 101, 255, 0.1);
+}
+
+.get-started-btn {
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.get-started-btn:hover {
+  background: var(--accent-hover);
+}
+
+.get-started-btn:active {
+  transform: scale(0.98);
+}
+
+/* steps in "How StudyShare works" are links now */
+.step {
+  border-radius: 12px;
+  transition: background 0.15s ease;
+}
+
+.step:hover {
+  background: var(--surface-tint);
+}
+
+.step:hover .step-icon {
+  transform: translateY(-2px);
+}
+
+.step-icon {
+  transition: transform 0.15s ease;
+}
+
+.find-item {
+  border-radius: 8px;
+  transition: color 0.15s ease;
+}
+
+.find-item:hover,
+.find-item:hover .find-icon {
+  color: var(--accent-text);
+}
+
+/* info cards (not links), only a soft lift on hover */
+.feature-card {
+  color: var(--text);
+  border: 1px solid transparent;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.feature-card:hover {
+  border-color: var(--accent-border);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(0, 101, 255, 0.08);
+}
+
+.resources-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.resources-title-row h2 {
+  margin: 0;
+}
+
+.resources-all-link {
+  color: var(--accent-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.resource-card {
+  color: var(--text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.resource-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 10px 24px rgba(0, 101, 255, 0.08);
+}
+
+.resource-info {
+  min-width: 0;
+}
+
+.resource-info h3,
+.resource-info p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-time {
+  white-space: nowrap;
+}
+
+.download-icon {
+  display: inline-flex;
+  transition: color 0.15s ease;
+}
+
+.resource-card:hover .download-icon {
+  color: var(--accent-text);
+}
+
+.resources-empty {
+  padding: 28px;
+  border: 1px dashed var(--border-neutral);
+  border-radius: 16px;
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
+.resources-empty a {
+  color: var(--accent-text);
+  font-weight: 700;
+}
