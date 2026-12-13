@@ -4,11 +4,17 @@ import { useUniversities } from "../hooks/useUniversities";
 import { abbreviate } from "../data/universityAbbreviations";
 import { simplify } from "../utils/text";
 import UniversityLogo from "./UniversityLogo";
+import { useT } from "../i18n/useLanguage";
 
 const MAX_RESULTS = 8;
 
-function UniversityPicker({ value, onChange, placeholder = "Search your university...", className = "" }) {
-  const { universities, loading } = useUniversities();
+function UniversityPicker({ value, onChange, placeholder, className = "", extraOptions }) {
+  const t = useT();
+  const { universities: officialUniversities, loading } = useUniversities();
+  const universities = useMemo(
+    () => [...(extraOptions || []), ...officialUniversities],
+    [extraOptions, officialUniversities],
+  );
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -76,7 +82,7 @@ function UniversityPicker({ value, onChange, placeholder = "Search your universi
         aria-controls={listId}
         aria-autocomplete="list"
         autoComplete="off"
-        placeholder={value && open ? value : placeholder}
+        placeholder={value && open ? value : placeholder || t("universities.pickerPlaceholder")}
         value={open ? query : value}
         onFocus={openList}
         onChange={(event) => {
@@ -92,7 +98,7 @@ function UniversityPicker({ value, onChange, placeholder = "Search your universi
         <button
           type="button"
           className="uni-picker-clear"
-          aria-label="Clear university"
+          aria-label={t("universities.clearUniversity")}
           onClick={() => onChange("")}
         >
           <FiX />
@@ -103,10 +109,10 @@ function UniversityPicker({ value, onChange, placeholder = "Search your universi
 
       {open && (
         <ul className="uni-picker-list" id={listId} role="listbox">
-          {loading && <li className="uni-picker-empty">Loading universities...</li>}
+          {loading && <li className="uni-picker-empty">{t("universities.loading")}</li>}
 
           {!loading && matches.length === 0 && (
-            <li className="uni-picker-empty">No university found. Try another name or city.</li>
+            <li className="uni-picker-empty">{t("universities.pickerEmpty")}</li>
           )}
 
           {matches.map((university, index) => (

@@ -1,44 +1,29 @@
 import { useNavigate } from "react-router-dom";
 import { API_URL } from "../../config";
 import { plural } from "../../utils/counts";
+import { useT } from "../../i18n/useLanguage";
+import FriendsInGroup from "./FriendsInGroup";
 
-function GroupsTab({
+function MyGroupsTab({
   user,
   showToast,
   setGroupActionModal,
   groupInvites,
   openEditGroupModal,
   groups,
-  setGroupModalOpen,
   handleAcceptGroupInvite,
   handleDeclineGroupInvite,
-  loadFriendsForGroupCreate,
+  onDiscover,
+  friends,
 }) {
+  const t = useT();
   const navigate = useNavigate();
 
   return (
     <div className="profile-tab-content">
-      <div className="profile-tab-title-row">
-        <div>
-          <h2>Groups</h2>
-          <p>Create study groups and manage your memberships.</p>
-        </div>
-
-        <button
-          type="button"
-          className="profile-save-btn small"
-          onClick={() => {
-            loadFriendsForGroupCreate();
-            setGroupModalOpen(true);
-          }}
-        >
-          Create group
-        </button>
-      </div>
-
       {groupInvites.length > 0 && (
         <div className="group-invitations-section">
-          <h3 className="friends-section-title">Group invitations</h3>
+          <h3 className="friends-section-title">{t("groups.invitations")}</h3>
 
           <div className="groups-list">
             {groupInvites.map((group) => (
@@ -56,9 +41,9 @@ function GroupsTab({
 
                 <div className="group-info">
                   <h3>{group.name}</h3>
-                  <p>{group.description || "No description"}</p>
+                  <p>{group.description || t("groups.noDescription")}</p>
                   <span>
-                    Invited by {group.owner?.fullName || "Deleted user"}
+                    {t("groups.invitedBy", { name: group.owner?.fullName || t("common.deletedUser") })}
                   </span>
                 </div>
 
@@ -68,7 +53,7 @@ function GroupsTab({
                     className="accept-group-invite-btn"
                     onClick={() => handleAcceptGroupInvite(group._id)}
                   >
-                    Accept
+                    {t("groups.accept")}
                   </button>
 
                   <button
@@ -76,7 +61,7 @@ function GroupsTab({
                     className="decline-group-invite-btn"
                     onClick={() => handleDeclineGroupInvite(group._id)}
                   >
-                    Decline
+                    {t("groups.decline")}
                   </button>
                 </div>
               </div>
@@ -106,14 +91,17 @@ function GroupsTab({
 
               <div className="group-info">
                 <h3>{group.name}</h3>
-                <p>{group.description || "No description"}</p>
+                <p>{group.description || t("groups.noDescription")}</p>
                 <span>
-                  {group.privacy === "public" && "Public"}
-                  {group.privacy === "friends" && "Friends only"}
-                  {group.privacy === "link" && "Link only"}
+                  {group.university && t("groups.privacy.official")}
+                  {!group.university && group.privacy === "public" && t("groups.privacy.public")}
+                  {group.privacy === "friends" && t("groups.privacy.friends")}
+                  {group.privacy === "link" && t("groups.privacy.link")}
                   {" • "}
                   {plural(group.members?.length || 0, "member")}
                 </span>
+
+                <FriendsInGroup group={group} friends={friends} />
 
                 {group.privacy === "link" && group.inviteCode && (
                   <div className="group-invite-row">
@@ -130,10 +118,10 @@ function GroupsTab({
                           `${window.location.origin}/groups/invite/${group.inviteCode}`,
                         );
 
-                        showToast("Invite link copied!");
+                        showToast(t("groups.linkCopied"));
                       }}
                     >
-                      Copy
+                      {t("groups.copy")}
                     </button>
                   </div>
                 )}
@@ -150,7 +138,7 @@ function GroupsTab({
                       openEditGroupModal(group);
                     }}
                   >
-                    Edit
+                    {t("common.edit")}
                   </button>
 
                   <button
@@ -161,12 +149,12 @@ function GroupsTab({
                       setGroupActionModal({
                         type: "delete",
                         groupId: group._id,
-                        title: "Delete group?",
-                        text: "Are you sure you want to delete this group? This action cannot be undone.",
+                        title: t("groups.deleteTitle"),
+                        text: t("groups.deleteText"),
                       });
                     }}
                   >
-                    Delete
+                    {t("common.delete")}
                   </button>
                 </div>
               ) : (
@@ -178,12 +166,12 @@ function GroupsTab({
                     setGroupActionModal({
                       type: "leave",
                       groupId: group._id,
-                      title: "Leave group?",
-                      text: "Are you sure you want to leave this group?",
+                      title: t("groups.leaveTitle"),
+                      text: t("groups.leaveText"),
                     });
                   }}
                 >
-                  Leave
+                  {t("groups.leave")}
                 </button>
               )}
             </div>
@@ -191,11 +179,14 @@ function GroupsTab({
         </div>
       ) : (
         <div className="profile-empty-state">
-          You are not a member of any group yet.
+          {t("groups.notMember")}{" "}
+          <button type="button" className="groups-empty-link" onClick={onDiscover}>
+            {t("groups.discoverGroups")}
+          </button>
         </div>
       )}
     </div>
   );
 }
 
-export default GroupsTab;
+export default MyGroupsTab;

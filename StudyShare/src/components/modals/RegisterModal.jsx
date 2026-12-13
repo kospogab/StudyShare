@@ -1,4 +1,5 @@
 import EmailField from "../EmailField";
+import { useT } from "../../i18n/useLanguage";
 
 function RegisterModal({
   setActiveModal,
@@ -7,6 +8,7 @@ function RegisterModal({
   setRegisterData,
   handleRegister,
 }) {
+  const t = useT();
   return (
     <div className="modal-overlay">
       <div className="auth-modal">
@@ -17,14 +19,14 @@ function RegisterModal({
           ×
         </button>
 
-        <h2>Create account</h2>
-        <p>Join your university community.</p>
+        <h2>{t("auth.registerTitle")}</h2>
+        <p>{t("auth.registerSubtitle")}</p>
 
         <form onSubmit={handleRegister}>
-          <label>Full name</label>
+          <label>{t("auth.fullName")}</label>
           <input
             type="text"
-            placeholder="Anna Kowalska"
+            placeholder={t("auth.fullNamePlaceholder")}
             value={registerData.fullName}
             onChange={(event) =>
               setRegisterData({
@@ -34,7 +36,7 @@ function RegisterModal({
             }
           />
 
-          <label>Email</label>
+          <label>{t("auth.email")}</label>
           <EmailField
             value={registerData.email}
             onChange={(email) => {
@@ -47,10 +49,10 @@ function RegisterModal({
             }}
           />
 
-          <label>Password</label>
+          <label>{t("auth.password")}</label>
           <input
             type="password"
-            placeholder="Create a password"
+            placeholder={t("auth.createPassword")}
             value={registerData.password}
             onChange={(event) => {
               setAuthErrorMessage("");
@@ -63,19 +65,19 @@ function RegisterModal({
           />
 
           <button type="submit" className="auth-submit-btn">
-            Create account
+            {t("auth.createAccount")}
           </button>
         </form>
 
         <p className="auth-switch">
-          Already have an account?{" "}
+          {t("auth.haveAccount")}{" "}
           <button
             onClick={() => {
               setAuthErrorMessage("");
               setActiveModal("login");
             }}
           >
-            Log in
+            {t("common.logIn")}
           </button>
         </p>
       </div>

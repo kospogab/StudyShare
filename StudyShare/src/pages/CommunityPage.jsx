@@ -1,22 +1,45 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FiSearch, FiEdit3, FiHelpCircle, FiClipboard, FiFileText, FiBookmark, FiX } from "react-icons/fi";
-import { PiStudentBold } from "react-icons/pi";
+import { FiSearch, FiEdit3, FiHelpCircle, FiClipboard, FiBookmark, FiX } from "react-icons/fi";
+import {
+  PiFileDoc,
+  PiFileImage,
+  PiFilePdf,
+  PiFileXls,
+  PiFileZip,
+  PiNotebook,
+  PiNotepad,
+  PiPresentationChart,
+  PiStudentBold,
+} from "react-icons/pi";
 import { FaDatabase } from "react-icons/fa";
 import { formatPostTime } from "../utils/formatPostTime";
 import PostCard from "../components/PostCard";
 import CommunitySidebar from "../components/community/CommunitySidebar";
 import { plural, countComments, countLikes } from "../utils/counts";
+import { formatStudyMeta } from "../utils/studyLevels";
+import { useT } from "../i18n/useLanguage";
 
 const FILTERS = [
-  { id: "all", label: "All posts", icon: <FaDatabase /> },
-  { id: "question", label: "Questions", icon: <FiHelpCircle /> },
-  { id: "exam", label: "Exam tips", icon: <FiClipboard /> },
-  { id: "notes", label: "Notes", icon: <FiFileText /> },
-  { id: "saved", label: "Saved", icon: <FiBookmark /> },
-  { id: "my", label: "My posts", icon: <PiStudentBold /> },
+  { id: "all", icon: <FaDatabase /> },
+  { id: "question", icon: <FiHelpCircle /> },
+  { id: "exam", icon: <FiClipboard /> },
+  { id: "notes", icon: <PiNotebook /> },
+  { id: "saved", icon: <FiBookmark /> },
+  { id: "my", icon: <PiStudentBold /> },
 ];
-const FILTER_IDS = FILTERS.map((filter) => filter.id);
+const FILE_FILTERS = [
+  { id: "pdf", kind: "pdf", icon: <PiFilePdf />, extensions: ["pdf"] },
+  { id: "word", kind: "word", icon: <PiFileDoc />, extensions: ["doc", "docx"] },
+  { id: "slides", kind: "slides", icon: <PiPresentationChart />, extensions: ["ppt", "pptx"] },
+  { id: "sheets", kind: "sheet", icon: <PiFileXls />, extensions: ["xls", "xlsx"] },
+  { id: "text", kind: "text", icon: <PiNotepad />, extensions: ["txt"] },
+  { id: "images", kind: "image", icon: <PiFileImage />, extensions: ["jpg", "jpeg", "png"] },
+  { id: "zip", kind: "archive", icon: <PiFileZip />, extensions: ["zip"] },
+];
+const FILTER_IDS = [...FILTERS, ...FILE_FILTERS].map((filter) => filter.id);
+
+const fileExtension = (file) => file?.originalName?.split(".").pop().toLowerCase() || "";
 
 function CommunityPage({
   posts,
@@ -30,6 +53,7 @@ function CommunityPage({
   showToast,
   currentTime,
 }) {
+  const t = useT();
   const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get("search") || "");
   const [activeFilters, setActiveFilters] = useState(() => {
@@ -85,6 +109,12 @@ function CommunityPage({
       ["question", "exam", "notes"].includes(filter),
     );
 
+    const fileFilters = FILE_FILTERS.filter((filter) => selectedFilters.includes(filter.id));
+
+    const matchesFile =
+      fileFilters.length === 0 ||
+      fileFilters.some((filter) => filter.extensions.includes(fileExtension(post.file)));
+
     const specialFilters = selectedFilters.filter((filter) =>
       ["saved", "my"].includes(filter),
     );
@@ -107,7 +137,7 @@ function CommunityPage({
       });
 
     const matchesFilter =
-      activeFilters.includes("all") || (matchesCategory && matchesSpecial);
+      activeFilters.includes("all") || (matchesCategory && matchesFile && matchesSpecial);
 
     return matchesSearch && matchesFilter;
   });
@@ -118,12 +148,8 @@ function CommunityPage({
     <section className="community-page">
       <div className="community-left">
         <div className="community-header">
-          <h1>Community</h1>
-          <p>
-            Ask questions, share notes, and connect with students{" "}
-            <br />
-            from your university and program.
-          </p>
+          <h1>{t("community.title")}</h1>
+          <p>{t("community.subtitle")}</p>
         </div>
 
         <div className="community-search-row">
@@ -131,7 +157,7 @@ function CommunityPage({
             <FiSearch />
             <input
               type="text"
-              placeholder="Search posts, topics, universities or #tags..."
+              placeholder={t("community.searchPlaceholder")}
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
             />
@@ -140,7 +166,7 @@ function CommunityPage({
               <button
                 type="button"
                 className="community-search-clear"
-                aria-label="Clear search"
+                aria-label={t("community.clearSearch")}
                 onClick={() => setSearchQuery("")}
               >
                 <FiX />
@@ -150,7 +176,7 @@ function CommunityPage({
 
           <button className="community-create-btn" onClick={onCreatePost}>
             <FiEdit3 />
-            Create post
+            {t("community.createPost")}
           </button>
         </div>
 
@@ -162,14 +188,30 @@ function CommunityPage({
               onClick={() => toggleFilter(filter.id)}
             >
               {filter.icon}
-              {filter.label}
+              {t(`community.filters.${filter.id}`)}
+            </button>
+          ))}
+        </div>
+
+        <div className="community-file-filters">
+          <span className="community-file-filters-label">{t("community.fileFiltersLabel")}</span>
+          {FILE_FILTERS.map((filter) => (
+            <button
+              key={filter.id}
+              type="button"
+              className={`community-file-chip ${activeFilters.includes(filter.id) ? "active" : ""}`}
+              onClick={() => toggleFilter(filter.id)}
+              aria-pressed={activeFilters.includes(filter.id)}
+            >
+              <span className={`file-type-icon file-type--${filter.kind}`}>{filter.icon}</span>
+              {t(`community.fileFilters.${filter.id}`)}
             </button>
           ))}
         </div>
 
         {isFiltered && (
           <p className="community-results-info">
-            {filteredPosts.length} {filteredPosts.length === 1 ? "post" : "posts"} found
+            {t("community.found", { count: filteredPosts.length })}
             <button
               type="button"
               onClick={() => {
@@ -177,7 +219,7 @@ function CommunityPage({
                 setActiveFilters(["all"]);
               }}
             >
-              Reset filters
+              {t("community.resetFilters")}
             </button>
           </p>
         )}
@@ -188,9 +230,10 @@ function CommunityPage({
               <PostCard
                 key={post._id}
                 postId={post._id}
-                name={post.author?.fullName || "Deleted user"}
+                author={post.author}
+                name={post.author?.fullName || t("common.deletedUser")}
                 avatar={post.author?.avatar}
-                meta={`${post.author?.university || "University"} • ${post.author?.fieldOfStudy || "Field of study"}`}
+                meta={`${post.author?.university || t("common.university")} • ${formatStudyMeta(post.author)}`}
                 time={formatPostTime(post.createdAt, currentTime)}
                 title={post.title}
                 text={post.content}
@@ -206,7 +249,7 @@ function CommunityPage({
                 currentUserId={userId}
                 onLike={() => onLikePost(post._id)}
                 onOpenComments={() => onOpenComments(post)}
-                isOwner={Boolean(userId) && post.author?._id === userId}
+                isOwner={Boolean(userId) && (post.author?._id === userId || user?.role === "admin")}
                 onDelete={() => onAskDeletePost(post._id)}
               />
             ))
@@ -214,13 +257,13 @@ function CommunityPage({
             <div className="empty-posts">
               {posts.length === 0 ? (
                 <>
-                  <h3>No posts yet</h3>
-                  <p>Be the first to ask a question or share your notes.</p>
+                  <h3>{t("community.noPostsTitle")}</h3>
+                  <p>{t("community.noPostsText")}</p>
                 </>
               ) : (
                 <>
-                  <h3>No posts found</h3>
-                  <p>Try changing the search text or selecting another filter.</p>
+                  <h3>{t("community.notFoundTitle")}</h3>
+                  <p>{t("community.notFoundText")}</p>
                 </>
               )}
             </div>

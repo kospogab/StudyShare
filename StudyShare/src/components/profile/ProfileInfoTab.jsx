@@ -1,7 +1,12 @@
 import { API_URL } from "../../config";
 import { FiPlus } from "react-icons/fi";
 import StudyPlaceCard from "./StudyPlaceCard";
-import { MAX_EXTRA_UNIVERSITIES, emptyStudyPlace } from "../../utils/studyPlaces";
+import { ADMIN_UNIVERSITY, MAX_EXTRA_UNIVERSITIES, emptyStudyPlace } from "../../utils/studyPlaces";
+
+const ADMIN_OPTIONS = [ADMIN_UNIVERSITY];
+import { useT } from "../../i18n/useLanguage";
+
+const BIO_MAX_LENGTH = 300;
 
 function ProfileInfoTab({
   user,
@@ -10,7 +15,10 @@ function ProfileInfoTab({
   setDeleteAccountModalOpen,
   handleUpdateProfile,
 }) {
+  const t = useT();
   const extraUniversities = profileData.extraUniversities || [];
+  const isAdmin = user?.role === "admin";
+  const extraOptions = isAdmin ? ADMIN_OPTIONS : undefined;
 
   const updateMain = ({ name, ...details }) =>
     setProfileData({
@@ -34,19 +42,19 @@ function ProfileInfoTab({
   return (
     <>
       <form className="profile-form" onSubmit={handleUpdateProfile}>
-        <label>Avatar</label>
+        <label>{t("profile.avatar")}</label>
 
         <div className="profile-avatar-upload">
           <div className="profile-avatar-preview">
             {profileData.avatar ? (
               <img
                 src={URL.createObjectURL(profileData.avatar)}
-                alt="Avatar preview"
+                alt={t("profile.avatarPreview")}
               />
             ) : user?.avatar?.filePath ? (
               <img
                 src={`${API_URL}${user.avatar.filePath}`}
-                alt="User avatar"
+                alt={t("common.userAvatar")}
               />
             ) : (
               <span>{user.fullName?.[0] || "S"}</span>
@@ -54,7 +62,7 @@ function ProfileInfoTab({
           </div>
 
           <label className="file-upload-btn" htmlFor="profile-avatar">
-            Choose avatar
+            {t("profile.chooseAvatar")}
           </label>
 
           <input
@@ -69,7 +77,7 @@ function ProfileInfoTab({
             }
           />
         </div>
-        <label>Full name</label>
+        <label>{t("profile.fullName")}</label>
         <input
           type="text"
           value={profileData.fullName}
@@ -81,24 +89,50 @@ function ProfileInfoTab({
           }
         />
 
-        <label>Email</label>
+        <label>{t("profile.email")}</label>
         <input type="email" value={user.email} disabled />
+
+        <label htmlFor="profile-bio">{t("profile.aboutMe")}</label>
+        <div className="profile-bio-field">
+          <textarea
+            id="profile-bio"
+            rows={4}
+            maxLength={BIO_MAX_LENGTH}
+            placeholder={t("profile.aboutPlaceholder")}
+            value={profileData.bio}
+            onChange={(event) =>
+              setProfileData({
+                ...profileData,
+                bio: event.target.value,
+              })
+            }
+          />
+          <span className={profileData.bio.length >= BIO_MAX_LENGTH ? "limit" : ""}>
+            {profileData.bio.length}/{BIO_MAX_LENGTH}
+          </span>
+        </div>
 
         <div className="study-places">
           <div className="study-places-title">
-            <h3>Studies</h3>
-            <p>Set your field of study and year separately for each university.</p>
+            <h3>{isAdmin ? t("profile.teachingTitle") : t("profile.studies")}</h3>
+            <p>{isAdmin ? t("profile.teachingHint") : t("profile.studiesHint")}</p>
           </div>
 
           <StudyPlaceCard
             id="study-main"
-            badge="Main university"
-            placeholder="Start typing, e.g. Politechnika Warszawska"
+            badge={t("profile.mainUniversity")}
+            placeholder={t("profile.mainPlaceholder")}
+            extraOptions={extraOptions}
+            isAdmin={isAdmin}
             place={{
               name: profileData.university,
               fieldOfStudy: profileData.fieldOfStudy,
               specialization: profileData.specialization,
+              studyLevel: profileData.studyLevel,
               studyYear: profileData.studyYear,
+              studySemester: profileData.studySemester,
+              studyDuration: profileData.studyDuration,
+              professorYears: profileData.professorYears,
             }}
             onChange={updateMain}
           />
@@ -108,8 +142,10 @@ function ProfileInfoTab({
               <StudyPlaceCard
                 key={index}
                 id={`study-extra-${index}`}
-                badge={`Additional university ${index + 1}`}
-                placeholder="Another university you study at"
+                badge={t("profile.additionalUniversity", { n: index + 1 })}
+                placeholder={t("profile.additionalPlaceholder")}
+                extraOptions={extraOptions}
+                isAdmin={isAdmin}
                 place={place}
                 onChange={(changes) => updateExtra(index, changes)}
                 onRemove={() => removeExtra(index)}
@@ -124,23 +160,21 @@ function ProfileInfoTab({
                 setProfileData({ ...profileData, extraUniversities: [...extraUniversities, emptyStudyPlace()] })
               }
             >
-              <FiPlus /> Add another university
-              <span className="label-hint">up to {MAX_EXTRA_UNIVERSITIES} more</span>
+              <FiPlus /> {t("profile.addUniversity")}
+              <span className="label-hint">{t("profile.addUniversityHint", { n: MAX_EXTRA_UNIVERSITIES - extraUniversities.length })}</span>
             </button>
           )}
         </div>
 
         <button type="submit" className="profile-save-btn">
-          Save changes
+          {t("common.saveChanges")}
         </button>
       </form>
 
       <div className="danger-zone profile-danger-zone">
         <div>
-          <h3>Delete account</h3>
-          <p>
-            This action cannot be undone. Your profile will be removed.
-          </p>
+          <h3>{t("profile.deleteAccount")}</h3>
+          <p>{t("profile.deleteWarning")}</p>
         </div>
 
         <button
@@ -148,7 +182,7 @@ function ProfileInfoTab({
           className="delete-account-btn"
           onClick={() => setDeleteAccountModalOpen(true)}
         >
-          Delete account
+          {t("profile.deleteAccount")}
         </button>
       </div>
     </>

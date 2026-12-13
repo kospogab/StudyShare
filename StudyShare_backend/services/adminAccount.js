@@ -11,15 +11,22 @@ const ADMIN_AVATAR = {
   fileSize: 0,
 };
 
-const adminEmail = () => (process.env.ADMIN_EMAIL || "admin@studyshare.local").trim().toLowerCase();
+const adminEmail = () => (process.env.ADMIN_EMAIL || "adminstudyshare@gmail.com").trim().toLowerCase();
 
 async function ensureAdminAccount() {
   const email = adminEmail();
   const password = process.env.ADMIN_PASSWORD || "";
 
-  let admin = await User.findOne({ email });
+  const emailTaken = (exceptId) => User.exists({ email, ...(exceptId ? { _id: { $ne: exceptId } } : {}) });
+
+  let admin = await User.findOne({ role: "admin" }).sort({ createdAt: 1 });
 
   if (!admin) {
+    if (await emailTaken()) {
+      console.log(`Admin account not created: ${email} is already used by another account`);
+      return null;
+    }
+
     admin = await User.create({
       fullName: ADMIN_NAME,
       email,
@@ -34,9 +41,14 @@ async function ensureAdminAccount() {
 
   let changed = false;
 
-  if (admin.role !== "admin") {
-    admin.role = "admin";
-    changed = true;
+  if (admin.email !== email) {
+    if (await emailTaken(admin._id)) {
+      console.log(`Admin email not changed: ${email} is already used by another account`);
+    } else {
+      console.log(`Admin email changed from ${admin.email} to ${email}`);
+      admin.email = email;
+      changed = true;
+    }
   }
 
   if (!admin.avatar?.filePath) {
@@ -53,4 +65,4 @@ async function ensureAdminAccount() {
   return admin;
 }
 
-module.exports = { ensureAdminAccount, ADMIN_NAME };
+module.exports = { ensureAdminAccount, adminEmail, ADMIN_NAME };

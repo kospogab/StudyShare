@@ -9,6 +9,8 @@ import ConfirmModal from "../modals/ConfirmModal";
 import { placeName } from "../../utils/studyPlaces";
 import { plural, countComments, countLikes } from "../../utils/counts";
 import { POPULAR_TOPICS, MIN_POSTS_FOR_TRENDING } from "../../data/popularTopics";
+import UserLink from "../UserLink";
+import { useT } from "../../i18n/useLanguage";
 
 const idOf = (value) => (value?._id || value?.id || value || "").toString();
 
@@ -22,6 +24,7 @@ const logoOf = (group) => {
 };
 
 function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, showToast }) {
+  const t = useT();
   const navigate = useNavigate();
   const [groups, setGroups] = useState([]);
   const [showAllGroups, setShowAllGroups] = useState(false);
@@ -110,14 +113,14 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Could not join the group", "error");
+        showToast(data.message || t("sidebar.joinFailed"), "error");
         return;
       }
 
       updateGroupMembers(group._id, (members) => [...members, { _id: userId }]);
-      showToast(`You joined ${group.name}!`);
+      showToast(t("sidebar.joined", { name: group.name }));
     } catch {
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     } finally {
       setJoiningId(null);
     }
@@ -136,14 +139,14 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Could not leave the group", "error");
+        showToast(data.message || t("sidebar.leaveFailed"), "error");
         return;
       }
 
       updateGroupMembers(group._id, (members) => members.filter((member) => idOf(member) !== userId));
-      showToast(`You left ${group.name}`);
+      showToast(t("sidebar.left", { name: group.name }));
     } catch {
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     } finally {
       setJoiningId(null);
     }
@@ -186,14 +189,14 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
     <aside className="community-sidebar">
       {universityGroups.length > 0 ? (
         <div className="sidebar-card join-card">
-          <h2>{universityGroups.length > 1 ? "Your university groups" : "Your university group"}</h2>
+          <h2>{universityGroups.length > 1 ? t("sidebar.yourUniversityGroups") : t("sidebar.yourUniversityGroup")}</h2>
 
           <p className="uni-groups-by">
-            Official groups by
+            {t("sidebar.officialBy")}
             <Avatar user={universityGroups[0].owner} size={18} />
             <strong>{universityGroups[0].owner?.fullName}</strong>
             {universityGroups[0].owner?.role === "admin" && (
-              <FiCheckCircle className="verified-icon" title="Official account" />
+              <FiCheckCircle className="verified-icon" title={t("common.officialAccount")} />
             )}
           </p>
 
@@ -210,7 +213,7 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
                     {isMember(group) ? (
                       <>
                         <button type="button" onClick={() => navigate(`/groups/${group._id}`)}>
-                          Open group
+                          {t("sidebar.openGroup")}
                         </button>
                         <button
                           type="button"
@@ -218,12 +221,12 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
                           disabled={joiningId === group._id}
                           onClick={() => setLeavingGroup(group)}
                         >
-                          Leave
+                          {t("sidebar.leave")}
                         </button>
                       </>
                     ) : (
                       <button type="button" disabled={joiningId === group._id} onClick={() => handleJoin(group)}>
-                        {joiningId === group._id ? "Joining..." : "Join group"}
+                        {joiningId === group._id ? t("sidebar.joining") : t("sidebar.joinGroup")}
                       </button>
                     )}
                   </div>
@@ -234,7 +237,7 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
         </div>
       ) : (
         <div className="sidebar-card join-card">
-          <h2>Join a group</h2>
+          <h2>{t("sidebar.joinAGroup")}</h2>
 
           <div className="join-group-box">
             <div className="join-group-icon">
@@ -247,26 +250,26 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
                 <p>
                   {plural(memberCount(featuredGroup), "member")}
                 </p>
-                <p>{featuredGroup.description || "Share materials, ask questions and collaborate with peers."}</p>
+                <p>{featuredGroup.description || t("sidebar.groupFallback")}</p>
 
                 <button
                   type="button"
                   disabled={joiningId === featuredGroup._id}
                   onClick={() => handleJoin(featuredGroup)}
                 >
-                  {joiningId === featuredGroup._id ? "Joining..." : "Join group"}
+                  {joiningId === featuredGroup._id ? t("sidebar.joining") : t("sidebar.joinGroup")}
                 </button>
               </div>
             ) : (
               <div className="join-group-content">
-                <h3>Start your own group</h3>
-                <p>Invite friends from your program and share materials together.</p>
+                <h3>{t("sidebar.startOwn")}</h3>
+                <p>{t("sidebar.startOwnText")}</p>
 
                 <button
                   type="button"
-                  onClick={() => (user ? navigate("/profile?tab=groups") : onRequireLogin())}
+                  onClick={() => (user ? navigate("/groups?create=1") : onRequireLogin())}
                 >
-                  Create group
+                  {t("sidebar.createGroup")}
                 </button>
               </div>
             )}
@@ -276,16 +279,16 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
 
       <div className="sidebar-card">
         <div className="sidebar-title-row">
-          <h2>Popular groups</h2>
+          <h2>{t("sidebar.popularGroups")}</h2>
           {popularGroups.length > 3 && (
             <button type="button" onClick={() => setShowAllGroups((open) => !open)}>
-              {showAllGroups ? "Show less" : "View all"}
+              {showAllGroups ? t("sidebar.showLess") : t("sidebar.viewAll")}
             </button>
           )}
         </div>
 
         {visibleGroups.length === 0 ? (
-          <p className="sidebar-empty">No public groups yet.</p>
+          <p className="sidebar-empty">{t("sidebar.noPublicGroups")}</p>
         ) : (
           visibleGroups.map((group) => (
             <div className="group-item" key={group._id}>
@@ -300,11 +303,11 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
 
               {isMember(group) ? (
                 <button type="button" className="is-member" onClick={() => navigate(`/groups/${group._id}`)}>
-                  Open
+                  {t("sidebar.open")}
                 </button>
               ) : (
                 <button type="button" disabled={joiningId === group._id} onClick={() => handleJoin(group)}>
-                  {joiningId === group._id ? "..." : "Join"}
+                  {joiningId === group._id ? "..." : t("sidebar.join")}
                 </button>
               )}
             </div>
@@ -312,7 +315,7 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
         )}
 
         {user && (
-          <button type="button" className="sidebar-link-btn" onClick={() => navigate("/profile?tab=groups")}>
+          <button type="button" className="sidebar-link-btn" onClick={() => navigate("/groups?create=1")}>
             <FiPlus /> Create a group
           </button>
         )}
@@ -320,16 +323,16 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
 
       <div className="sidebar-card">
         <div className="sidebar-title-row">
-          <h2>Trending topics</h2>
+          <h2>{t("sidebar.trendingTopics")}</h2>
           {topics.length > 8 && (
             <button type="button" onClick={() => setShowAllTags((open) => !open)}>
-              {showAllTags ? "Show less" : "View all"}
+              {showAllTags ? t("sidebar.showLess") : t("sidebar.viewAll")}
             </button>
           )}
         </div>
 
         {visibleTopics.length === 0 ? (
-          <p className="sidebar-empty">Topics appear when posts get hashtags.</p>
+          <p className="sidebar-empty">{t("sidebar.topicsHint")}</p>
         ) : (
           <div className="community-tags">
             {visibleTopics.map(({ tag, count }) => (
@@ -337,7 +340,7 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
                 type="button"
                 key={tag}
                 className={activeTag === tag ? "active" : ""}
-                title={count ? plural(count, "post") : "No posts yet — be the first"}
+                title={count ? plural(count, "post") : t("sidebar.noPostsYetTopic")}
                 onClick={() => onTagClick(activeTag === tag ? "" : tag)}
               >
                 {tag}
@@ -350,22 +353,24 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
 
       <div className="sidebar-card">
         <div className="sidebar-title-row">
-          <h2>Top contributors</h2>
+          <h2>{t("sidebar.topContributors")}</h2>
           {contributors.length > 3 && (
             <button type="button" onClick={() => setShowAllContributors((open) => !open)}>
-              {showAllContributors ? "Show less" : "View all"}
+              {showAllContributors ? t("sidebar.showLess") : t("sidebar.viewAll")}
             </button>
           )}
         </div>
 
         {visibleContributors.length === 0 ? (
-          <p className="sidebar-empty">Be the first to share a post!</p>
+          <p className="sidebar-empty">{t("sidebar.beFirstPost")}</p>
         ) : (
           visibleContributors.map((entry, index) => (
             <div className="contributor-item" key={entry.author._id}>
               <span className={`contributor-place place-${index + 1}`}>{index + 1}</span>
-              <Avatar user={entry.author} size={30} />
-              <h3>{entry.author.fullName}</h3>
+              <UserLink user={entry.author} className="contributor-avatar">
+                <Avatar user={entry.author} size={30} />
+              </UserLink>
+              <h3><UserLink user={entry.author}>{entry.author.fullName}</UserLink></h3>
               <p title={plural(entry.posts, "post")}>{plural(entry.points, "point")}</p>
             </div>
           ))
@@ -374,9 +379,9 @@ function CommunitySidebar({ posts, user, activeTag, onTagClick, onRequireLogin, 
 
       {leavingGroup && (
         <ConfirmModal
-          title="Leave group?"
-          message={`You will stop seeing posts from ${leavingGroup.name}. You can join again at any time.`}
-          confirmLabel="Leave"
+          title={t("sidebar.leaveTitle")}
+          message={t("sidebar.leaveMessage", { name: leavingGroup.name })}
+          confirmLabel={t("sidebar.leave")}
           confirmClassName="confirm-leave-btn"
           onCancel={() => setLeavingGroup(null)}
           onConfirm={handleLeave}

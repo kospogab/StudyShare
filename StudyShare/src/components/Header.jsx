@@ -2,6 +2,9 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { FiBell, FiMoon, FiSun } from "react-icons/fi";
 import LogoMark from "./LogoMark";
 import { API_URL } from "../config";
+import ActivityNotification from "./notifications/ActivityNotification";
+import { useT } from "../i18n/useLanguage";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 function Header({
   theme,
@@ -17,8 +20,15 @@ function Header({
   navbarGroupInvites,
   loadNavbarNotifications,
   navbarNotificationsCount,
+  navbarActivity = [],
+  onNotificationsOpened,
+  onOpenActivity,
+  onClearActivity,
 }) {
+  const t = useT();
   const navigate = useNavigate();
+  const pendingInvites = navbarFriendRequests.length + navbarGroupInvites.length;
+  const hasAnything = pendingInvites > 0 || navbarActivity.length > 0;
 
   return (
     <header className="header">
@@ -37,7 +47,7 @@ function Header({
             `nav-link ${isActive ? "active" : ""}`
           }
         >
-          Home
+          {t("nav.home")}
         </NavLink>
 
         <NavLink
@@ -46,7 +56,7 @@ function Header({
             `nav-link ${isActive ? "active" : ""}`
           }
         >
-          Universities
+          {t("nav.universities")}
         </NavLink>
 
         <NavLink
@@ -55,17 +65,28 @@ function Header({
             `nav-link ${isActive ? "active" : ""}`
           }
         >
-          Community
+          {t("nav.community")}
+        </NavLink>
+
+        <NavLink
+          to="/groups"
+          className={({ isActive }) =>
+            `nav-link ${isActive ? "active" : ""}`
+          }
+        >
+          {t("nav.groups")}
         </NavLink>
       </nav>
 
       <div className="header-actions">
+        <LanguageSwitcher />
+
         <button
           type="button"
           className="theme-toggle-btn"
           onClick={toggleTheme}
-          aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-          title={theme === "dark" ? "Light theme" : "Dark theme"}
+          aria-label={theme === "dark" ? t("header.switchToLight") : t("header.switchToDark")}
+          title={theme === "dark" ? t("header.lightTheme") : t("header.darkTheme")}
         >
           {theme === "dark" ? <FiSun /> : <FiMoon />}
         </button>
@@ -74,9 +95,12 @@ function Header({
           <button
             type="button"
             className="notification-bell-btn"
+            aria-label={t("notifications.title")}
             onClick={async () => {
+              const opening = !navbarNotificationsOpen;
               await loadNavbarNotifications();
-              setNavbarNotificationsOpen((prevOpen) => !prevOpen);
+              setNavbarNotificationsOpen(opening);
+              if (opening) onNotificationsOpened?.();
             }}
           >
             <FiBell />
@@ -91,48 +115,73 @@ function Header({
           {navbarNotificationsOpen && (
             <div className="notifications-dropdown">
               <div className="notifications-dropdown-header">
-                <h3>Notifications</h3>
+                <h3>{t("notifications.title")}</h3>
+                {hasAnything && (
+                  <button type="button" className="notifications-clear-btn" onClick={onClearActivity}>
+                    {t("notifications.clear")}
+                  </button>
+                )}
               </div>
 
-              {navbarNotificationsCount > 0 ? (
+              {hasAnything ? (
                 <div className="notifications-list">
                   {navbarFriendRequests.map((requestUser) => (
-                    <div
-                      className="notification-item"
+                    <button
+                      type="button"
+                      className="notification-item notification-activity unread"
                       key={`friend-${requestUser._id || requestUser.id}`}
+                      onClick={() => {
+                        setNavbarNotificationsOpen(false);
+                        navigate(`/users/${requestUser._id || requestUser.id}`);
+                      }}
                     >
                       <div className="notification-dot friend"></div>
 
                       <div>
-                        <h4>Friend request</h4>
+                        <h4>{t("notifications.friendRequest")}</h4>
                         <p>
-                          {requestUser.fullName || "Student"} wants to add
-                          you as a friend.
+                          {t("notifications.friendRequestText", {
+                            name: requestUser.fullName || t("common.student"),
+                          })}
                         </p>
                       </div>
-                    </div>
+                    </button>
                   ))}
 
                   {navbarGroupInvites.map((group) => (
-                    <div
-                      className="notification-item"
+                    <button
+                      type="button"
+                      className="notification-item notification-activity unread"
                       key={`group-${group._id}`}
+                      onClick={() => {
+                        setNavbarNotificationsOpen(false);
+                        navigate("/groups");
+                      }}
                     >
                       <div className="notification-dot group"></div>
 
                       <div>
-                        <h4>Group invitation</h4>
-                        <p>You were invited to join {group.name}.</p>
+                        <h4>{t("notifications.groupInvitation")}</h4>
+                        <p>{t("notifications.groupInvitationText", { name: group.name })}</p>
                       </div>
-                    </div>
+                    </button>
+                  ))}
+
+                  {navbarActivity.map((notification) => (
+                    <ActivityNotification
+                      key={notification._id}
+                      notification={notification}
+                      onOpen={onOpenActivity}
+                    />
                   ))}
                 </div>
               ) : (
                 <div className="notifications-empty">
-                  No notifications yet.
+                  {t("notifications.empty")}
                 </div>
               )}
 
+              {pendingInvites > 0 && (
               <button
                 type="button"
                 className="notifications-view-btn"
@@ -142,12 +191,13 @@ function Header({
                   if (navbarFriendRequests.length > 0) {
                     navigate("/profile?tab=friends");
                   } else {
-                    navigate("/profile?tab=groups");
+                    navigate("/groups");
                   }
                 }}
               >
-                View invitations
+                {t("notifications.viewInvitations")}
               </button>
+              )}
             </div>
           )}
         </div>
@@ -159,20 +209,20 @@ function Header({
                 {user.avatar?.filePath ? (
                   <img
                     src={`${API_URL}${user.avatar.filePath}`}
-                    alt="User avatar"
+                    alt={t("common.userAvatar")}
                   />
                 ) : (
                   user.fullName?.[0] || "S"
                 )}
               </span>
 
-              <span className="user-name">Hi, {user.fullName}</span>
+              <span className="user-name">{t("header.greeting", { name: user.fullName })}</span>
             </NavLink>
             <button
               className="logout-btn"
               onClick={() => setLogoutModalOpen(true)}
             >
-              Log out
+              {t("common.logOut")}
             </button>
           </>
         ) : (
@@ -184,13 +234,13 @@ function Header({
                 setActiveModal("login");
               }}
             >
-              Log in
+              {t("common.logIn")}
             </button>
             <button
               className="signup-btn"
               onClick={() => setActiveModal("register")}
             >
-              Sign up
+              {t("common.signUp")}
             </button>
           </>
         )}

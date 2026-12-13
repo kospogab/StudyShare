@@ -1,6 +1,8 @@
 import { useNavigate } from "react-router-dom";
+import { useT } from "../i18n/useLanguage";
 
 function NotFoundPage() {
+  const t = useT();
   const navigate = useNavigate();
 
   return (
@@ -8,10 +10,10 @@ function NotFoundPage() {
       <div className="not-found-card">
         <div className="not-found-icon">404</div>
 
-        <h1>Page not found</h1>
+        <h1>{t("notFound.title")}</h1>
 
         <p>
-          The page you are looking for does not exist or may have been moved.
+          {t("notFound.text")}
         </p>
 
         <button
@@ -19,7 +21,7 @@ function NotFoundPage() {
           className="not-found-primary-btn"
           onClick={() => navigate("/")}
         >
-          Go to home
+          {t("notFound.home")}
         </button>
       </div>
     </section>

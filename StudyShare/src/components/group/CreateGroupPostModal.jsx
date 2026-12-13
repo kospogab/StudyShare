@@ -1,9 +1,11 @@
+import { useT } from "../../i18n/useLanguage";
 function CreateGroupPostModal({
   setGroupPostModalOpen,
   newGroupPost,
   setNewGroupPost,
   handleCreateGroupPost,
 }) {
+  const t = useT();
   return (
     <div className="modal-overlay">
       <div className="auth-modal group-modal">
@@ -14,11 +16,11 @@ function CreateGroupPostModal({
           ×
         </button>
 
-        <h2>Create group post</h2>
-        <p>Share materials or questions with this group.</p>
+        <h2>{t("groupPage.newPostTitle")}</h2>
+        <p>{t("groupPage.newPostSubtitle")}</p>
 
         <form onSubmit={handleCreateGroupPost}>
-          <label>Post title</label>
+          <label>{t("groupPage.postTitle")}</label>
           <input
             type="text"
             value={newGroupPost.title}
@@ -32,10 +34,10 @@ function CreateGroupPostModal({
           />
 
           <p className="form-hint">
-            {newGroupPost.title.length}/340 characters
+            {t("groupPage.charCounter", { count: newGroupPost.title.length, max: 340 })}
           </p>
 
-          <label>Content</label>
+          <label>{t("groupPage.content")}</label>
           <textarea
             value={newGroupPost.content}
             maxLength={340}
@@ -48,20 +50,20 @@ function CreateGroupPostModal({
           />
 
           <p className="form-hint">
-            {newGroupPost.content.length}/340 characters
+            {t("groupPage.charCounter", { count: newGroupPost.content.length, max: 340 })}
           </p>
 
-          <label>Attachment</label>
+          <label>{t("groupPage.attachment")}</label>
 
           <div className="file-upload-box">
             <label className="file-upload-btn" htmlFor="group-post-file">
-              Choose file
+              {t("groupPage.chooseFile")}
             </label>
 
             <span className="file-upload-name">
               {newGroupPost.file
                 ? newGroupPost.file.name
-                : "No file selected"}
+                : t("groupForm.noFile")}
             </span>
 
             <input
@@ -78,7 +80,7 @@ function CreateGroupPostModal({
           </div>
 
           <button type="submit" className="auth-submit-btn">
-            Publish post
+            {t("groupPage.publishPost")}
           </button>
         </form>
       </div>

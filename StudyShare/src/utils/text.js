@@ -1,3 +1,4 @@
+import { translate } from "../i18n";
 export const simplify = (text = "") =>
   text
     .toLowerCase()
@@ -7,4 +8,4 @@ export const simplify = (text = "") =>
     .trim();
 
 export const photoCreditText = (credit) =>
-  credit ? `Photo: ${credit.author} · ${credit.license} · Wikimedia Commons` : "";
+  credit ? translate("universities.photoCredit", { author: credit.author, license: credit.license }) : "";

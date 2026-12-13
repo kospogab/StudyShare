@@ -1,13 +1,15 @@
 import { useState } from "react";
+import { useT } from "../../i18n/useLanguage";
 
-const CONFIRM_WORD = "delete";
 
 function DeleteAccountModal({
   setDeleteAccountModalOpen,
   handleDeleteAccount,
 }) {
+  const t = useT();
   const [typed, setTyped] = useState("");
-  const confirmed = typed.trim().toLowerCase() === CONFIRM_WORD;
+  const confirmWord = t("profile.confirmWord");
+  const confirmed = typed.trim().toLowerCase() === confirmWord;
 
   const submit = (event) => {
     event.preventDefault();
@@ -17,14 +19,13 @@ function DeleteAccountModal({
   return (
     <div className="modal-overlay">
       <form className="confirm-modal" onSubmit={submit}>
-        <h2>Delete account?</h2>
-        <p>
-          Are you sure you want to delete your account? This action cannot
-          be undone.
-        </p>
+        <h2>{t("profile.deleteTitle")}</h2>
+        <p>{t("profile.deleteQuestion")}</p>
 
         <label className="confirm-type-label" htmlFor="delete-account-confirm">
-          Type <strong>{CONFIRM_WORD}</strong> to confirm
+          {t("profile.typeToConfirm", { word: "{word}" }).split("{word}")[0]}
+          <strong>{confirmWord}</strong>
+          {t("profile.typeToConfirm", { word: "{word}" }).split("{word}")[1]}
         </label>
         <input
           id="delete-account-confirm"
@@ -32,7 +33,7 @@ function DeleteAccountModal({
           type="text"
           autoComplete="off"
           autoFocus
-          placeholder={CONFIRM_WORD}
+          placeholder={confirmWord}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
         />
@@ -43,7 +44,7 @@ function DeleteAccountModal({
             className="cancel-delete-btn"
             onClick={() => setDeleteAccountModalOpen(false)}
           >
-            Cancel
+            {t("common.cancel")}
           </button>
 
           <button
@@ -51,7 +52,7 @@ function DeleteAccountModal({
             className="confirm-delete-btn"
             disabled={!confirmed}
           >
-            Delete account
+            {t("profile.deleteAccount")}
           </button>
         </div>
       </form>

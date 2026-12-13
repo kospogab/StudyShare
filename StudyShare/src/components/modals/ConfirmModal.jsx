@@ -1,3 +1,4 @@
+import { useT } from "../../i18n/useLanguage";
 function ConfirmModal({
   title,
   message,
@@ -8,6 +9,7 @@ function ConfirmModal({
   onCancel,
   onConfirm,
 }) {
+  const t = useT();
   return (
     <div className="modal-overlay">
       <div className="confirm-modal">
@@ -16,7 +18,7 @@ function ConfirmModal({
 
         <div className="confirm-actions">
           <button type="button" className="cancel-delete-btn" onClick={onCancel}>
-            Cancel
+            {t("common.cancel")}
           </button>
 
           {secondaryLabel && (

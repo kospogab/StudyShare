@@ -1,4 +1,8 @@
 const University = require("../models/University");
+const { normalizeStudy } = require("./studyLevels");
+const { isAdmin } = require("./permissions");
+
+const ADMIN_UNIVERSITY = "Hogwarts";
 
 const findOfficialUniversityName = async (name) => {
   const text = (name || "").trim();
@@ -12,11 +16,15 @@ const findOfficialUniversityName = async (name) => {
   return university ? university.name : null;
 };
 
-const validateUniversity = async (name) => {
+const validateUniversity = async (name, user) => {
   if (name === undefined) return { ok: true, value: undefined };
 
   const text = (name || "").trim();
   if (!text) return { ok: true, value: "" };
+
+  if (isAdmin(user) && text.toLowerCase() === ADMIN_UNIVERSITY.toLowerCase()) {
+    return { ok: true, value: ADMIN_UNIVERSITY };
+  }
 
   const official = await findOfficialUniversityName(text);
 
@@ -31,11 +39,10 @@ const validateUniversity = async (name) => {
 };
 
 const MAX_EXTRA_UNIVERSITIES = 2;
-const STUDY_YEARS = ["", "1", "2", "3", "4", "5", "6"];
 
 const cleanText = (value) => (typeof value === "string" ? value.trim().slice(0, 100) : "");
 
-const validateExtraUniversities = async (value, mainUniversity) => {
+const validateExtraUniversities = async (value, mainUniversity, user) => {
   if (value === undefined) return { ok: true, value: undefined };
 
   let list = value;
@@ -52,7 +59,7 @@ const validateExtraUniversities = async (value, mainUniversity) => {
   for (const item of list) {
     const details = item && typeof item === "object" ? item : {};
     const name = typeof item === "string" ? item : details.name;
-    const check = await validateUniversity(typeof name === "string" ? name : "");
+    const check = await validateUniversity(typeof name === "string" ? name : "", user);
     if (!check.ok) return check;
     if (!check.value || check.value === mainUniversity || result.some((place) => place.name === check.value)) {
       continue;
@@ -61,7 +68,10 @@ const validateExtraUniversities = async (value, mainUniversity) => {
       name: check.value,
       fieldOfStudy: cleanText(details.fieldOfStudy),
       specialization: cleanText(details.specialization),
-      studyYear: STUDY_YEARS.includes(String(details.studyYear ?? "")) ? String(details.studyYear ?? "") : "",
+      ...normalizeStudy(details.studyLevel, details.studyYear, details.studySemester, details.studyDuration, {
+        isAdmin: isAdmin(user),
+        professorYears: details.professorYears,
+      }),
     });
   }
 

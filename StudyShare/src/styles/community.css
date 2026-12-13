@@ -375,3 +375,189 @@
   background: rgba(255, 255, 255, 0.25);
   color: var(--on-accent);
 }
+
+.groups-page .profile-card {
+  width: 860px;
+  max-width: 100%;
+}
+
+.groups-page-header {
+  margin-bottom: 26px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.groups-page-header h1 {
+  margin: 0 0 6px;
+  font-size: 36px;
+  font-weight: 900;
+}
+
+.groups-page-header p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
+.groups-create-btn {
+  height: 46px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.groups-create {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
+.groups-create-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.groups-limit {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.groups-limit--full {
+  color: var(--danger);
+}
+
+.groups-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.groups-empty-link {
+  margin-left: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.groups-empty-link:hover {
+  text-decoration: underline;
+}
+
+.discover-groups {
+  display: grid;
+  gap: 22px;
+}
+
+.discover-search {
+  height: 50px;
+  padding: 0 16px;
+  border: 1px solid var(--border-neutral);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.discover-search:focus-within {
+  border-color: var(--accent);
+}
+
+.discover-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+
+.discover-section {
+  display: grid;
+  gap: 12px;
+}
+
+.discover-section-title h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.profile-tab-content .discover-section-title p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.discover-groups .group-join-btn {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+.discover-groups .group-join-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 700px) {
+  .groups-page-header {
+    flex-direction: column;
+  }
+
+  .groups-page-header h1 {
+    font-size: 30px;
+  }
+
+  .groups-page-header .groups-create-btn {
+    width: 100%;
+  }
+
+  .groups-create {
+    width: 100%;
+    justify-items: start;
+  }
+
+  .groups-page .profile-card {
+    padding: 24px 16px;
+    border-radius: 22px;
+  }
+
+  .groups-page .profile-tab-content {
+    padding: 12px;
+  }
+
+  .groups-page .group-card {
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 12px;
+    padding: 14px;
+  }
+
+  .groups-page .group-avatar {
+    width: 46px;
+    height: 46px;
+  }
+
+  .groups-page .group-card > .group-owner-actions,
+  .groups-page .group-card > .group-invite-actions,
+  .groups-page .group-card > button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

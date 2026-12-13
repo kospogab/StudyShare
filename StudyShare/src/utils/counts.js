@@ -1,5 +1,6 @@
-export const plural = (count, word, pluralWord = `${word}s`) =>
-  `${count} ${count === 1 ? word : pluralWord}`;
+import { translate } from "../i18n";
+
+export const plural = (count, word) => translate(`counts.${word}`, { count });
 
 export const countComments = (post) =>
   Array.isArray(post?.comments)

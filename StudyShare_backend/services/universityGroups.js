@@ -18,6 +18,7 @@ const avatarFor = (university) => {
 
 async function ensureUniversityGroups() {
   const admin = await ensureAdminAccount();
+  if (!admin) return { created: 0, updated: 0 };
   const universities = await University.find().select("name logo photo").lean();
   const groups = await Group.find({ university: { $ne: null } }).select("university name avatar owner").lean();
   const byUniversity = new Map(groups.map((group) => [group.university.toString(), group]));

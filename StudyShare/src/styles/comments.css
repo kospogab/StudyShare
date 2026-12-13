@@ -132,6 +132,24 @@
   padding-top: 4px;
 }
 
+.cm-item--highlight .cm-body {
+  border-radius: 10px;
+  animation: cm-highlight 2.4s ease-out;
+}
+
+@keyframes cm-highlight {
+  0%,
+  40% {
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 6px var(--accent-soft);
+  }
+
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
 .cm-avatar-col {
   width: 36px;
   flex-shrink: 0;

@@ -8,6 +8,7 @@ const authRoutes = require("./routes/authRoutes");
 const postRoutes = require("./routes/postRoutes");
 const groupRoutes = require("./routes/groupRoutes");
 const universityRoutes = require("./routes/universityRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 const { importUniversitiesIfEmpty } = require("./services/universityImport");
 const { importLogosIfMissing } = require("./services/universityLogos");
 const { importPhotosIfMissing } = require("./services/universityPhotos");
@@ -51,6 +52,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/groups", groupRoutes);
 app.use("/api/universities", universityRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 const PORT = process.env.PORT || 5000;
 

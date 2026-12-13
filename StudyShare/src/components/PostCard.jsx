@@ -1,8 +1,12 @@
-import { FiFileText, FiBookmark, FiMessageSquare, FiHeart } from "react-icons/fi";
+import { FiBookmark, FiMessageSquare, FiHeart } from "react-icons/fi";
 import { API_URL } from "../config";
+import UserLink from "./UserLink";
+import FileTypeIcon from "./FileTypeIcon";
+import { useT } from "../i18n/useLanguage";
 
 function PostCard({
   postId,
+  author,
   name,
   avatar,
   meta,
@@ -24,21 +28,22 @@ function PostCard({
   isOwner,
   onDelete,
 }) {
+  const t = useT();
   const isLiked = likedBy?.some((id) => id.toString() === currentUserId);
   return (
     <article className="community-post">
-      <div className="post-avatar">
+      <UserLink user={author} className="post-avatar">
         {avatar?.filePath ? (
           <img src={`${API_URL}${avatar.filePath}`} alt={name} />
         ) : (
           name?.[0] || "S"
         )}
-      </div>
+      </UserLink>
 
       <div className="post-body">
         <div className="post-top">
           <div>
-            <h3>{name}</h3>
+            <h3><UserLink user={author}>{name}</UserLink></h3>
             <p>{meta}</p>
           </div>
 
@@ -47,7 +52,7 @@ function PostCard({
 
             {isOwner && (
               <button className="delete-post-btn" onClick={onDelete}>
-                Delete
+                {t("common.delete")}
               </button>
             )}
           </div>
@@ -61,7 +66,7 @@ function PostCard({
             <button
               type="button"
               key={tag}
-              title={`Show posts with ${tag}`}
+              title={t("postCard.showTag", { tag })}
               onClick={() => onTagClick?.(tag.toLowerCase())}
             >
               {tag}
@@ -74,7 +79,7 @@ function PostCard({
             className="post-attachment"
             href={`${API_URL}/api/posts/${postId}/download`}
           >
-            <FiFileText />
+            <FileTypeIcon name={file.originalName} />
             <span>{file.originalName}</span>
           </a>
         )}
@@ -101,11 +106,13 @@ function PostCard({
           </div>
 
           <div className="post-right-icons">
-            {hasFile && <FiFileText className="post-file-icon" />}
+            {hasFile && <FileTypeIcon name={file?.originalName} className="post-file-indicator" />}
             <button
               type="button"
               className={`bookmark-btn ${isSaved ? "saved" : ""}`}
               onClick={onToggleSave}
+              aria-label={isSaved ? t("postCard.unsave") : t("postCard.save")}
+              title={isSaved ? t("postCard.unsave") : t("postCard.save")}
             >
               <FiBookmark />
             </button>

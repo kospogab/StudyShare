@@ -1,19 +1,23 @@
 import { useEffect, useState } from "react";
-import { FiPaperclip } from "react-icons/fi";
 import Avatar from "../Avatar";
 import { formatPostTime } from "../../utils/formatPostTime";
 import { renderCommentText } from "../../utils/renderCommentText";
+import UserLink from "../UserLink";
+import FileTypeIcon from "../FileTypeIcon";
+import { useT } from "../../i18n/useLanguage";
 
 function CommentItem({
   item,
   grouped = false,
   small = false,
+  highlighted = false,
   canDelete = false,
   onDelete,
   onReply,
   fileHref,
   onDownloadFile,
 }) {
+  const t = useT();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   useEffect(() => {
@@ -27,16 +31,23 @@ function CommentItem({
 
   return (
     <div
-      className={`cm-item ${grouped ? "cm-item--grouped" : ""} ${small ? "cm-item--small" : ""}`}
+      data-comment-id={item._id}
+      className={`cm-item ${grouped ? "cm-item--grouped" : ""} ${small ? "cm-item--small" : ""} ${
+        highlighted ? "cm-item--highlight" : ""
+      }`}
     >
       <div className="cm-avatar-col">
-        {!grouped && <Avatar user={author} size={small ? 28 : 36} />}
+        {!grouped && (
+          <UserLink user={author} className="cm-avatar-link">
+            <Avatar user={author} size={small ? 28 : 36} />
+          </UserLink>
+        )}
       </div>
 
       <div className="cm-body">
         {!grouped && (
           <div className="cm-meta">
-            <span className="cm-author">{author?.fullName || "Deleted user"}</span>
+            <UserLink user={author} className="cm-author">{author?.fullName || t("common.deletedUser")}</UserLink>
             <span className="cm-time">{formatPostTime(item.createdAt)}</span>
           </div>
         )}
@@ -46,12 +57,12 @@ function CommentItem({
         {file &&
           (fileHref ? (
             <a className="cm-file" href={fileHref(item)} target="_blank" rel="noreferrer">
-              <FiPaperclip />
+              <FileTypeIcon name={file.originalName} />
               <span>{file.originalName}</span>
             </a>
           ) : (
             <button type="button" className="cm-file" onClick={() => onDownloadFile?.(item)}>
-              <FiPaperclip />
+              <FileTypeIcon name={file.originalName} />
               <span>{file.originalName}</span>
             </button>
           ))}
@@ -60,7 +71,7 @@ function CommentItem({
           <div className="cm-actions">
             {onReply && (
               <button type="button" className="cm-action" onClick={onReply}>
-                Reply
+                {t("comments.reply")}
               </button>
             )}
 
@@ -70,7 +81,7 @@ function CommentItem({
                 className={`cm-action cm-action--danger ${confirmingDelete ? "is-confirming" : ""}`}
                 onClick={() => (confirmingDelete ? onDelete() : setConfirmingDelete(true))}
               >
-                {confirmingDelete ? "Click again to delete" : "Delete"}
+                {confirmingDelete ? t("comments.confirmDelete") : t("common.delete")}
               </button>
             )}
           </div>

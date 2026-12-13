@@ -33,3 +33,5 @@ backups/
 # downloaded university logos (npm run import:logos)
 StudyShare_backend/public/logos/
 StudyShare_backend/public/photos/
+
+DEMO_ACCOUNTS.md

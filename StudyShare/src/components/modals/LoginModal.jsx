@@ -1,4 +1,5 @@
 import EmailField from "../EmailField";
+import { useT } from "../../i18n/useLanguage";
 
 function LoginModal({
   setActiveModal,
@@ -7,6 +8,7 @@ function LoginModal({
   setLoginData,
   handleLogin,
 }) {
+  const t = useT();
   return (
     <div className="modal-overlay">
       <div className="auth-modal">
@@ -17,8 +19,8 @@ function LoginModal({
           ×
         </button>
 
-        <h2>Log in</h2>
-        <p>Access your StudyShare account.</p>
+        <h2>{t("auth.loginTitle")}</h2>
+        <p>{t("auth.loginSubtitle")}</p>
 
         {authErrorMessage && (
           <div className="auth-error-message">
@@ -28,16 +30,16 @@ function LoginModal({
         )}
 
         <form onSubmit={handleLogin}>
-          <label>Email</label>
+          <label>{t("auth.email")}</label>
           <EmailField
             value={loginData.email}
             onChange={(email) => setLoginData({ ...loginData, email })}
           />
 
-          <label>Password</label>
+          <label>{t("auth.password")}</label>
           <input
             type="password"
-            placeholder="Enter your password"
+            placeholder={t("auth.passwordPlaceholder")}
             value={loginData.password}
             onChange={(event) =>
               setLoginData({ ...loginData, password: event.target.value })
@@ -45,14 +47,14 @@ function LoginModal({
           />
 
           <button type="submit" className="auth-submit-btn">
-            Log in
+            {t("common.logIn")}
           </button>
         </form>
 
         <p className="auth-switch">
-          Don't have an account?{" "}
+          {t("auth.noAccount")}{" "}
           <button onClick={() => setActiveModal("register")}>
-            Sign up
+            {t("common.signUp")}
           </button>
         </p>
       </div>

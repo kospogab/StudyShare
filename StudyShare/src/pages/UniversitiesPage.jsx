@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiSearch, FiMapPin, FiUsers, FiCheck, FiX, FiExternalLink } from "react-icons/fi";
+import { FiSearch, FiMapPin, FiUsers, FiCheck, FiX, FiExternalLink, FiBarChart2 } from "react-icons/fi";
 import { API_URL } from "../config";
 import { useUniversities } from "../hooks/useUniversities";
 import { abbreviate } from "../data/universityAbbreviations";
@@ -8,21 +8,25 @@ import { plural } from "../utils/counts";
 import { simplify, photoCreditText } from "../utils/text";
 import UniversityLogo from "../components/UniversityLogo";
 import ConfirmModal from "../components/modals/ConfirmModal";
+import Dropdown from "../components/Dropdown";
 import { MAX_EXTRA_UNIVERSITIES, emptyStudyPlace, normalizeStudyPlaces } from "../utils/studyPlaces";
+import { useT } from "../i18n/useLanguage";
+import { getLocale } from "../i18n";
 
 const PAGE_SIZE = 24;
 
 const KIND_FILTERS = [
-  { id: "all", label: "All" },
-  { id: "public", label: "Public" },
-  { id: "private", label: "Private" },
-  { id: "church", label: "Church" },
+  { id: "all" },
+  { id: "public" },
+  { id: "private" },
+  { id: "church" },
 ];
 
-const KIND_LABELS = { public: "Public", private: "Private", church: "Church" };
-const TYPE_LABELS = { academic: "Academic", vocational: "Vocational" };
+const KINDS = ["public", "private", "church"];
+const TYPES = ["academic", "vocational"];
 
 function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
+  const t = useT();
   const navigate = useNavigate();
   const { universities, lastUpdate, loading, error, reload } = useUniversities();
 
@@ -67,7 +71,7 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
       (a, b) =>
         rank(a) - rank(b) ||
         (sort === "students" ? b.students - a.students : 0) ||
-        a.name.localeCompare(b.name, "pl"),
+        (sort === "name-desc" ? b.name.localeCompare(a.name, "pl") : a.name.localeCompare(b.name, "pl")),
     );
   }, [universities, query, kind, voivodeship, sort]);
 
@@ -120,16 +124,16 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Could not save university", "error");
+        showToast(data.message || t("universities.saveFailed"), "error");
         return;
       }
 
       setUser(data.user);
       localStorage.setItem("studyshare_user", JSON.stringify(data.user));
       reload();
-      showToast(mode === "extra" ? `${name} added to your universities!` : `${name} is now your university!`);
+      showToast(mode === "extra" ? t("universities.addedExtra", { name }) : t("universities.nowMain", { name }));
     } catch {
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     } finally {
       setSavingName(null);
     }
@@ -145,12 +149,8 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
   return (
     <section className="universities-page">
       <div className="universities-header">
-        <h1>Universities</h1>
-        <p>
-          All {universities.length || ""} operating
-          universities in Poland. Find yours, see how many students already use StudyShare and
-          browse their posts.
-        </p>
+        <h1>{t("universities.title")}</h1>
+        <p>{t("universities.subtitle", { count: universities.length || "" })}</p>
       </div>
 
       <div className="universities-toolbar">
@@ -158,40 +158,41 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
           <FiSearch />
           <input
             type="text"
-            placeholder="Search by name, city or short name (e.g. PW, AGH, Kraków)..."
+            placeholder={t("universities.searchPlaceholder")}
             value={query}
             onChange={(event) => withReset(setQuery)(event.target.value)}
           />
           {query && (
-            <button type="button" aria-label="Clear search" onClick={() => withReset(setQuery)("")}>
+            <button type="button" aria-label={t("universities.clearSearch")} onClick={() => withReset(setQuery)("")}>
               <FiX />
             </button>
           )}
         </div>
 
-        <select
-          className="universities-select"
+        <Dropdown
+          className="universities-dropdown"
           value={voivodeship}
-          onChange={(event) => withReset(setVoivodeship)(event.target.value)}
-          aria-label="Voivodeship"
-        >
-          <option value="">All voivodeships</option>
-          {voivodeships.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+          onChange={withReset(setVoivodeship)}
+          ariaLabel={t("universities.voivodeship")}
+          icon={<FiMapPin />}
+          options={[
+            { value: "", label: t("universities.allVoivodeships") },
+            ...voivodeships.map((name) => ({ value: name, label: name.charAt(0).toUpperCase() + name.slice(1) })),
+          ]}
+        />
 
-        <select
-          className="universities-select"
+        <Dropdown
+          className="universities-dropdown dropdown--right"
           value={sort}
-          onChange={(event) => setSort(event.target.value)}
-          aria-label="Sort"
-        >
-          <option value="students">Most students first</option>
-          <option value="name">A – Z</option>
-        </select>
+          onChange={setSort}
+          ariaLabel={t("universities.sort")}
+          icon={<FiBarChart2 />}
+          options={[
+            { value: "students", label: t("universities.sortStudents") },
+            { value: "name", label: t("universities.sortName") },
+            { value: "name-desc", label: t("universities.sortNameDesc") },
+          ]}
+        />
       </div>
 
       <div className="universities-filters">
@@ -202,31 +203,31 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
             className={`universities-chip ${kind === filter.id ? "active" : ""}`}
             onClick={() => withReset(setKind)(filter.id)}
           >
-            {filter.label}
+            {t(`universities.kinds.${filter.id}`)}
           </button>
         ))}
 
-        <span className="universities-count">{plural(filtered.length, "university", "universities")}</span>
+        <span className="universities-count">{plural(filtered.length, "university")}</span>
       </div>
 
-      {loading && <div className="universities-empty">Loading universities...</div>}
+      {loading && <div className="universities-empty">{t("universities.loading")}</div>}
 
       {error && (
         <div className="universities-empty">
-          <h3>Could not load universities</h3>
-          <p>Check that the backend is running.</p>
+          <h3>{t("universities.loadErrorTitle")}</h3>
+          <p>{t("universities.loadErrorText")}</p>
           <button type="button" onClick={reload}>
-            Try again
+            {t("universities.tryAgain")}
           </button>
         </div>
       )}
 
       {!loading && !error && filtered.length === 0 && (
         <div className="universities-empty">
-          <h3>No university found</h3>
-          <p>Try another name or reset the filters.</p>
+          <h3>{t("universities.noneTitle")}</h3>
+          <p>{t("universities.noneText")}</p>
           <button type="button" onClick={resetFilters}>
-            Reset filters
+            {t("universities.resetFilters")}
           </button>
         </div>
       )}
@@ -244,23 +245,37 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
                 <div className="university-tags">
                   {isMine(university.name) && (
                     <span className="university-mine-label">
-                      <FiCheck /> Your university
+                      <FiCheck /> {t("universities.yourUniversity")}
                     </span>
                   )}
                   {isExtra(university.name) && (
                     <span className="university-mine-label">
-                      <FiCheck /> You study here
+                      <FiCheck /> {t("universities.youStudyHere")}
                     </span>
                   )}
                   {university.kind && (
                     <span className={`university-kind kind-${university.kind}`}>
-                      {KIND_LABELS[university.kind]}
+                      {KINDS.includes(university.kind) ? t(`universities.kindLabels.${university.kind}`) : university.kind}
                     </span>
                   )}
                 </div>
               </div>
 
-              <h3>{university.name}</h3>
+              <div className="university-title-row">
+                <h3>{university.name}</h3>
+                {university.www && (
+                  <a
+                    className="university-website"
+                    href={university.www}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={t("universities.website")}
+                    aria-label={t("universities.website")}
+                  >
+                    <FiExternalLink />
+                  </a>
+                )}
+              </div>
 
               <div className="university-meta">
                 {university.city && (
@@ -272,7 +287,7 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
                 <span>
                   <FiUsers /> {plural(university.students, "student")}
                 </span>
-                {university.type && <span>{TYPE_LABELS[university.type]}</span>}
+                {TYPES.includes(university.type) && <span>{t(`universities.types.${university.type}`)}</span>}
               </div>
 
               {!university.logo && university.photo && university.photoCredit && (
@@ -283,7 +298,10 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
                   rel="noreferrer"
                   title={photoCreditText(university.photoCredit)}
                 >
-                  Photo: {university.photoCredit.author} · {university.photoCredit.license}
+                  {t("universities.photo", {
+                    author: university.photoCredit.author,
+                    license: university.photoCredit.license,
+                  })}
                 </a>
               )}
 
@@ -293,7 +311,7 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
                   className="university-primary-btn"
                   onClick={() => navigate(`/community?search=${encodeURIComponent(university.name)}`)}
                 >
-                  Browse posts
+                  {t("universities.browsePosts")}
                 </button>
 
                 {!isMine(university.name) && !isExtra(university.name) && (
@@ -303,21 +321,10 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
                     disabled={savingName === university.name}
                     onClick={() => requestUniversity(university.name)}
                   >
-                    {savingName === university.name ? "Saving..." : "I study here"}
+                    {savingName === university.name ? t("universities.saving") : t("universities.iStudyHere")}
                   </button>
                 )}
 
-                {university.www && (
-                  <a
-                    className="university-website"
-                    href={university.www}
-                    target="_blank"
-                    rel="noreferrer"
-                    title="Official website"
-                  >
-                    <FiExternalLink />
-                  </a>
-                )}
               </div>
             </article>
           ))}
@@ -327,31 +334,35 @@ function UniversitiesPage({ user, setUser, showToast, onRequireLogin }) {
       {visibleCount < filtered.length && (
         <div className="universities-more">
           <button type="button" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
-            Show more ({filtered.length - visibleCount} left)
+            {t("universities.showMore", { n: filtered.length - visibleCount })}
           </button>
         </div>
       )}
 
       <p className="universities-source">
-        Source: official register of universities{" "}
+        {t("universities.source")}{" "}
         <a href="https://radon.nauka.gov.pl" target="_blank" rel="noreferrer">
           RAD-on / POL-on
         </a>{" "}
-        (Ministry of Science and Higher Education)
-        {lastUpdate && `, updated ${new Date(lastUpdate).toLocaleDateString("en-GB")}`}.
+        {t("universities.ministry")}
+        {lastUpdate && t("universities.updated", { date: new Date(lastUpdate).toLocaleDateString(getLocale()) })}.
       </p>
 
       {pendingName && (
         <ConfirmModal
-          title={canAddExtra ? "Add another university?" : "Change main university?"}
+          title={canAddExtra ? t("universities.addTitle") : t("universities.changeTitle")}
           message={
             canAddExtra
-              ? `You already study at ${user.university}. Add ${pendingName} as another university, or make it your main one instead?`
-              : `You already have ${MAX_EXTRA_UNIVERSITIES + 1} universities. Are you sure you want ${pendingName} to replace ${user.university} as your main university?`
+              ? t("universities.addText", { current: user.university, name: pendingName })
+              : t("universities.replaceText", {
+                  count: MAX_EXTRA_UNIVERSITIES + 1,
+                  name: pendingName,
+                  current: user.university,
+                })
           }
-          confirmLabel={canAddExtra ? "Add" : "Change"}
+          confirmLabel={canAddExtra ? t("universities.add") : t("universities.change")}
           confirmClassName="confirm-logout-btn"
-          secondaryLabel={canAddExtra ? "Make it main" : undefined}
+          secondaryLabel={canAddExtra ? t("universities.makeMain") : undefined}
           onSecondary={() => confirmPending("main")}
           onCancel={() => setPendingName(null)}
           onConfirm={() => confirmPending(canAddExtra ? "extra" : "main")}

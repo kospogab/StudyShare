@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { API_URL } from "../config";
+import { useT } from "../i18n/useLanguage";
 
 function EmailField({ value, onChange, placeholder = "student@example.com" }) {
+  const t = useT();
   const [check, setCheck] = useState({ email: "", ok: true, message: "", suggestion: "" });
 
   const current = check.email === value.trim() ? check : null;
@@ -17,6 +19,20 @@ function EmailField({ value, onChange, placeholder = "student@example.com" }) {
     } catch {
       setCheck({ email: "", ok: true, message: "", suggestion: "" });
     }
+  };
+
+  const withSuggestion = (key) => {
+    const [before, after = ""] = t(key, { suggestion: "{suggestion}" }).split("{suggestion}");
+
+    return (
+      <>
+        {before}
+        <button type="button" onClick={applySuggestion}>
+          {current.suggestion}
+        </button>
+        {after}
+      </>
+    );
   };
 
   const applySuggestion = () => {
@@ -39,13 +55,7 @@ function EmailField({ value, onChange, placeholder = "student@example.com" }) {
       {current && !current.ok && (
         <p className="field-hint field-hint--error">
           {current.suggestion ? (
-            <>
-              This email domain does not exist. Did you mean{" "}
-              <button type="button" onClick={applySuggestion}>
-                {current.suggestion}
-              </button>
-              ?
-            </>
+            withSuggestion("auth.domainMissing")
           ) : (
             current.message
           )}
@@ -54,11 +64,7 @@ function EmailField({ value, onChange, placeholder = "student@example.com" }) {
 
       {current && current.ok && current.suggestion && (
         <p className="field-hint">
-          Did you mean{" "}
-          <button type="button" onClick={applySuggestion}>
-            {current.suggestion}
-          </button>
-          ?
+          {withSuggestion("auth.didYouMean")}
         </p>
       )}
     </>

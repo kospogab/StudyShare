@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { validateUniversity } = require("../services/universityLookup");
 const { checkEmail, normalizeEmail } = require("../services/emailCheck");
+const { adminEmail } = require("../services/adminAccount");
 
 const generateToken = (userId) => {
   return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
@@ -11,7 +12,8 @@ const generateToken = (userId) => {
 };
 
 const checkEmailAddress = async (req, res) => {
-  const result = await checkEmail(req.query.email);
+  const result =
+    normalizeEmail(req.query.email) === adminEmail() ? { ok: true } : await checkEmail(req.query.email);
   return res.status(200).json({
     ok: result.ok,
     message: result.message || "",
@@ -76,7 +78,12 @@ const registerUser = async (req, res) => {
         extraUniversities: user.extraUniversities,
         fieldOfStudy: user.fieldOfStudy,
         specialization: user.specialization,
+        studyLevel: user.studyLevel,
         studyYear: user.studyYear,
+        studySemester: user.studySemester,
+        studyDuration: user.studyDuration,
+        professorYears: user.professorYears,
+        bio: user.bio,
         avatar: user.avatar,
         role: user.role,
         savedPosts: user.savedPosts,
@@ -137,7 +144,12 @@ const loginUser = async (req, res) => {
         extraUniversities: user.extraUniversities,
         fieldOfStudy: user.fieldOfStudy,
         specialization: user.specialization,
+        studyLevel: user.studyLevel,
         studyYear: user.studyYear,
+        studySemester: user.studySemester,
+        studyDuration: user.studyDuration,
+        professorYears: user.professorYears,
+        bio: user.bio,
         avatar: user.avatar,
         role: user.role,
         savedPosts: user.savedPosts,

@@ -1,4 +1,5 @@
 import { API_URL } from "../config";
+import { translateServerMessage } from "../i18n";
 
 export const TOKEN_KEY = "studyshare_token";
 export const USER_KEY = "studyshare_user";
@@ -51,6 +52,20 @@ export const installAuthInterceptor = () => {
 
     if (response.status === 401 && url.startsWith(API_URL) && !url.includes("/api/auth/")) {
       setTimeout(() => window.dispatchEvent(new Event(UNAUTHORIZED_EVENT)), 150);
+    }
+
+    if (url.startsWith(API_URL)) {
+      const readJson = response.json.bind(response);
+
+      response.json = async () => {
+        const data = await readJson();
+
+        if (data && typeof data.message === "string") {
+          data.message = translateServerMessage(data.message);
+        }
+
+        return data;
+      };
     }
 
     return response;

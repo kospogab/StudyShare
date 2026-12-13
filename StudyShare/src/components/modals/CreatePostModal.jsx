@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { FiHelpCircle, FiClipboard, FiFileText, FiUploadCloud, FiFile, FiX } from "react-icons/fi";
+import { FiHelpCircle, FiClipboard, FiUploadCloud, FiX } from "react-icons/fi";
+import { PiNotebook } from "react-icons/pi";
 import Avatar from "../Avatar";
 import { POPULAR_TOPICS } from "../../data/popularTopics";
 import { emptyPost } from "../../utils/posts";
+import { useT } from "../../i18n/useLanguage";
+import FileTypeIcon from "../FileTypeIcon";
 
 const TITLE_LIMIT = 200;
 const CONTENT_LIMIT = 240;
@@ -12,38 +15,20 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const FILE_TYPES = [".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".txt", ".zip"];
 
 const CATEGORIES = [
-  {
-    id: "question",
-    label: "Question",
-    hint: "Ask for help or advice",
-    icon: <FiHelpCircle />,
-    title: "Does anyone have notes from Databases?",
-    content: "Describe what you need help with. Mention the course and what you already tried.",
-  },
-  {
-    id: "exam",
-    label: "Exam tips",
-    hint: "Help others pass a test",
-    icon: <FiClipboard />,
-    title: "How I passed Statistics on the first try",
-    content: "What should people focus on? Which materials helped and which mistakes to avoid?",
-  },
-  {
-    id: "notes",
-    label: "Notes",
-    hint: "Share lecture notes or summaries",
-    icon: <FiFileText />,
-    title: "Microeconomics lecture notes, weeks 1-5",
-    content: "What do these notes cover? Add the course name and attach the file below.",
-  },
+  { id: "question", icon: <FiHelpCircle /> },
+  { id: "exam", icon: <FiClipboard /> },
+  { id: "notes", icon: <PiNotebook /> },
 ];
 
 const cleanTag = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").slice(0, TAG_LIMIT);
 
-const formatSize = (bytes) =>
-  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+const formatSize = (bytes, t) =>
+  bytes < 1024 * 1024
+    ? t("postModal.kb", { n: Math.max(1, Math.round(bytes / 1024)) })
+    : t("postModal.mb", { n: (bytes / 1024 / 1024).toFixed(1) });
 
 function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCreatePost }) {
+  const t = useT();
   const [tagInput, setTagInput] = useState("");
   const [fileError, setFileError] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -51,6 +36,7 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
   const titleRef = useRef(null);
 
   const category = CATEGORIES.find((item) => item.id === newPost.category) || CATEGORIES[0];
+  const categoryText = (item, field) => t(`postModal.categories.${item.id}.${field}`);
   const tags = newPost.tags;
   const canPublish = newPost.title.trim() && newPost.content.trim() && !publishing;
 
@@ -95,11 +81,11 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
     const extension = `.${file.name.split(".").pop().toLowerCase()}`;
 
     if (!FILE_TYPES.includes(extension)) {
-      setFileError("This file type is not supported.");
+      setFileError(t("postModal.fileTypeError"));
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
-      setFileError("The file is larger than 10 MB.");
+      setFileError(t("postModal.fileSizeError"));
       return;
     }
 
@@ -122,26 +108,28 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
       <form className="post-modal" onSubmit={submit}>
         <header className="post-modal-header">
           <div>
-            <h2>Create post</h2>
+            <h2>{t("postModal.title")}</h2>
             {user && (
               <p className="post-modal-author">
                 <Avatar user={user} size={22} />
                 <span>
-                  Posting as <strong>{user.fullName}</strong>
+                  {t("postModal.postingAs", { name: "{name}" }).split("{name}")[0]}
+                  <strong>{user.fullName}</strong>
+                  {t("postModal.postingAs", { name: "{name}" }).split("{name}")[1]}
                   {user.university && ` · ${user.university}`}
                 </span>
               </p>
             )}
           </div>
 
-          <button type="button" className="post-modal-close" aria-label="Close" onClick={close}>
+          <button type="button" className="post-modal-close" aria-label={t("common.close")} onClick={close}>
             <FiX />
           </button>
         </header>
 
         <div className="post-modal-body">
           <fieldset className="post-field">
-            <legend>What are you sharing?</legend>
+            <legend>{t("postModal.whatSharing")}</legend>
             <div className="post-categories">
               {CATEGORIES.map((item) => (
                 <button
@@ -152,8 +140,8 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
                   onClick={() => update({ category: item.id })}
                 >
                   <span className="post-category-icon">{item.icon}</span>
-                  <span className="post-category-label">{item.label}</span>
-                  <span className="post-category-hint">{item.hint}</span>
+                  <span className="post-category-label">{categoryText(item, "label")}</span>
+                  <span className="post-category-hint">{categoryText(item, "hint")}</span>
                 </button>
               ))}
             </div>
@@ -161,7 +149,7 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
 
           <div className="post-field">
             <div className="post-label-row">
-              <label htmlFor="post-title">Title</label>
+              <label htmlFor="post-title">{t("postModal.titleLabel")}</label>
               <span className={newPost.title.length > TITLE_LIMIT - 20 ? "post-counter warn" : "post-counter"}>
                 {newPost.title.length}/{TITLE_LIMIT}
               </span>
@@ -170,7 +158,7 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
               id="post-title"
               ref={titleRef}
               type="text"
-              placeholder={category.title}
+              placeholder={categoryText(category, "title")}
               value={newPost.title}
               maxLength={TITLE_LIMIT}
               onChange={(event) => update({ title: event.target.value })}
@@ -179,14 +167,14 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
 
           <div className="post-field">
             <div className="post-label-row">
-              <label htmlFor="post-content">Details</label>
+              <label htmlFor="post-content">{t("postModal.details")}</label>
               <span className={newPost.content.length > CONTENT_LIMIT - 20 ? "post-counter warn" : "post-counter"}>
                 {newPost.content.length}/{CONTENT_LIMIT}
               </span>
             </div>
             <textarea
               id="post-content"
-              placeholder={category.content}
+              placeholder={categoryText(category, "content")}
               value={newPost.content}
               maxLength={CONTENT_LIMIT}
               onChange={(event) => update({ content: event.target.value })}
@@ -195,7 +183,7 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
 
           <div className="post-field">
             <div className="post-label-row">
-              <label htmlFor="post-tags">Tags</label>
+              <label htmlFor="post-tags">{t("postModal.tags")}</label>
               <span className="post-counter">
                 {tags.length}/{MAX_TAGS}
               </span>
@@ -205,7 +193,7 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
               {tags.map((tag) => (
                 <span className="post-tag-chip" key={tag}>
                   {tag}
-                  <button type="button" aria-label={`Remove ${tag}`} onClick={() => removeTag(tag)}>
+                  <button type="button" aria-label={t("postModal.removeTag", { tag })} onClick={() => removeTag(tag)}>
                     <FiX />
                   </button>
                 </span>
@@ -214,7 +202,7 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
                 <input
                   id="post-tags"
                   type="text"
-                  placeholder={tags.length ? "Add another" : "Type a tag and press Enter"}
+                  placeholder={tags.length ? t("postModal.addAnotherTag") : t("postModal.tagPlaceholder")}
                   value={tagInput}
                   onChange={(event) => setTagInput(event.target.value.replace(/,/g, ""))}
                   onKeyDown={handleTagKey}
@@ -225,7 +213,7 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
 
             {tags.length < MAX_TAGS && suggestions.length > 0 && (
               <div className="post-tag-suggestions">
-                <span>Popular:</span>
+                <span>{t("postModal.popular")}</span>
                 {suggestions.map((topic) => (
                   <button type="button" key={topic} onClick={() => addTag(topic)}>
                     {topic}
@@ -237,19 +225,17 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
 
           <div className="post-field">
             <span className="post-field-title">
-              Attachment <span className="post-optional">optional</span>
+              {t("postModal.attachment")} <span className="post-optional">{t("postModal.optional")}</span>
             </span>
 
             {newPost.file ? (
               <div className="post-file">
-                <span className="post-file-icon">
-                  <FiFile />
-                </span>
+                <FileTypeIcon name={newPost.file.name} variant="tile" className="post-file-type" />
                 <span className="post-file-info">
                   <strong>{newPost.file.name}</strong>
-                  <span>{formatSize(newPost.file.size)}</span>
+                  <span>{formatSize(newPost.file.size, t)}</span>
                 </span>
-                <button type="button" aria-label="Remove file" onClick={() => update({ file: null })}>
+                <button type="button" aria-label={t("postModal.removeFile")} onClick={() => update({ file: null })}>
                   <FiX />
                 </button>
               </div>
@@ -270,9 +256,9 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
               >
                 <FiUploadCloud />
                 <span>
-                  <strong>Drop a file here</strong> or <u>browse</u>
+                  <strong>{t("postModal.dropFile")}</strong> {t("postModal.or")} <u>{t("postModal.browse")}</u>
                 </span>
-                <small>PDF, Word, PowerPoint, Excel, images, TXT or ZIP · up to 10 MB</small>
+                <small>{t("postModal.fileTypes")}</small>
               </label>
             )}
 
@@ -293,10 +279,10 @@ function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCr
 
         <footer className="post-modal-footer">
           <button type="button" className="post-cancel-btn" onClick={close}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="submit" className="post-publish-btn" disabled={!canPublish}>
-            {publishing ? "Publishing..." : "Publish"}
+            {publishing ? t("postModal.publishing") : t("postModal.publish")}
           </button>
         </footer>
       </form>
