@@ -1,12 +1,15 @@
 import { Link } from "react-router-dom";
 import { FiDownload } from "react-icons/fi";
+import { PiBank, PiBookOpenText, PiChatsCircle, PiExam, PiFolderOpen, PiNotebook, PiPresentationChart, PiUsersThree } from "react-icons/pi";
 import { API_URL } from "../config";
 import { formatPostTime } from "../utils/formatPostTime";
 import UniversityPicker from "../components/UniversityPicker";
+import FileTypeIcon from "../components/FileTypeIcon";
+import { useT } from "../i18n/useLanguage";
 
 const fileExtension = (name = "") => {
   const parts = name.split(".");
-  return parts.length > 1 ? parts.pop().toUpperCase() : "FILE";
+  return parts.length > 1 ? parts.pop().toUpperCase() : "";
 };
 
 function HomePage({
@@ -17,7 +20,7 @@ function HomePage({
   handleGetStarted,
   posts = [],
 }) {
-  // the 3 newest posts that have an attached file
+  const t = useT();
   const recentResources = posts.filter((post) => post.file?.filePath).slice(0, 3);
 
   return (
@@ -26,20 +29,19 @@ function HomePage({
         <div className="hero-left">
           <div className="badge">
             <span className="flag"></span>
-            <span>For students in Poland</span>
+            <span>{t("home.badge")}</span>
           </div>
 
           <h1 className="hero-title">
-            Find your university.
+            {t("home.heroLine1")}
             <br />
-            Share notes.
+            {t("home.heroLine2")}
             <br />
-            <span>Study together.</span>
+            <span>{t("home.heroLine3")}</span>
           </h1>
 
           <p className="hero-description">
-            Quickly find study materials and connect with students
-            from your faculty and across Poland.
+            {t("home.heroDescription")}
           </p>
 
           <form
@@ -50,10 +52,12 @@ function HomePage({
             }}
           >
             <div className="input-item">
-              <span className="select-icon">🏛️</span>
+              <span className="select-icon">
+                <PiBank />
+              </span>
               <UniversityPicker
                 className="uni-picker--hero"
-                placeholder="University name"
+                placeholder={t("home.universityPlaceholder")}
                 value={university}
                 onChange={setUniversity}
               />
@@ -62,110 +66,118 @@ function HomePage({
             <div className="divider"></div>
 
             <div className="input-item">
-              <span className="select-icon">👥</span>
+              <span className="select-icon">
+                <PiUsersThree />
+              </span>
               <input
                 type="text"
-                placeholder="Field of study"
+                placeholder={t("home.fieldPlaceholder")}
                 value={fieldOfStudy}
                 onChange={(event) => setFieldOfStudy(event.target.value)}
               />
             </div>
 
             <button type="submit" className="get-started-btn">
-              Get started
+              {t("home.getStarted")}
             </button>
           </form>
         </div>
 
-        <div className="how-card">
-          <div className="card-top-line"></div>
+        <div className="how-folder">
+          <span className="how-folder-paper how-folder-paper--back" aria-hidden="true"></span>
+          <span className="how-folder-paper how-folder-paper--front" aria-hidden="true"></span>
 
-          <h2>How StudyShare works</h2>
+          <div className="how-card">
+            <div className="how-folder-tab">
+              <PiFolderOpen />
+              <span>{t("home.folderTab")}</span>
+            </div>
 
-          <p className="how-subtitle">
-            Find your university, join your program, and access useful{" "}
-            <br />
-            materials in minutes.
-          </p>
+            <h2>{t("home.howTitle")}</h2>
 
-          <div className="steps">
-            <Link to="/universities" className="step">
-              <div className="step-icon">🏛️</div>
+            <p className="how-subtitle">
+              {t("home.howSubtitle")}
+            </p>
 
-              <div className="step-heading">
-                <span className="step-number">1</span>
-                <h3>Choose university</h3>
+            <div className="steps">
+              <Link to="/universities" className="step">
+                <div className="step-icon">
+                  <PiBank />
+                </div>
+
+                <div className="step-heading">
+                  <span className="step-number">1</span>
+                  <h3>{t("home.step1Title")}</h3>
+                </div>
+
+                <p>{t("home.step1Text")}</p>
+              </Link>
+
+              <Link to="/community" className="step step-bordered">
+                <div className="step-icon">
+                  <PiUsersThree />
+                </div>
+
+                <div className="step-heading">
+                  <span className="step-number">2</span>
+                  <h3>{t("home.step2Title")}</h3>
+                </div>
+
+                <p>{t("home.step2Text")}</p>
+              </Link>
+
+              <Link to="/community?filter=notes" className="step step-bordered">
+                <div className="step-icon">
+                  <PiBookOpenText />
+                </div>
+
+                <div className="step-heading">
+                  <span className="step-number">3</span>
+                  <h3>{t("home.step3Title")}</h3>
+                </div>
+
+                <p>{t("home.step3Text")}</p>
+              </Link>
+            </div>
+
+            <div className="find-section">
+              <h3>{t("home.findTitle")}</h3>
+
+              <div className="find-items">
+                <Link to="/community?filter=notes" className="find-item">
+                  <span className="find-icon find-icon--notes">
+                    <PiNotebook />
+                  </span>
+                  <span>{t("home.findNotes")}</span>
+                </Link>
+
+                <span className="find-separator"></span>
+
+                <Link to="/community?filter=slides" className="find-item">
+                  <span className="find-icon find-icon--slides">
+                    <PiPresentationChart />
+                  </span>
+                  <span>{t("home.findPresentations")}</span>
+                </Link>
+
+                <span className="find-separator"></span>
+
+                <Link to="/community?filter=exam" className="find-item">
+                  <span className="find-icon find-icon--exams">
+                    <PiExam />
+                  </span>
+                  <span>{t("home.findExams")}</span>
+                </Link>
+
+                <span className="find-separator"></span>
+
+                <Link to="/community" className="find-item">
+                  <span className="find-icon find-icon--community">
+                    <PiChatsCircle />
+                  </span>
+                  <span>{t("home.findCommunity")}</span>
+                </Link>
               </div>
-
-              <p>
-                Browse universities
-                <br />
-                in Poland.
-              </p>
-            </Link>
-
-            <Link to="/community" className="step step-bordered">
-              <div className="step-icon">👥</div>
-
-              <div className="step-heading">
-                <span className="step-number">2</span>
-                <h3>Join your program</h3>
-              </div>
-
-              <p>
-                Find students from
-                <br />
-                your faculty and year.
-              </p>
-            </Link>
-
-            <Link to="/community?filter=notes" className="step step-bordered">
-              <div className="step-icon">✅</div>
-
-              <div className="step-heading">
-                <span className="step-number">3</span>
-                <h3>Explore resources</h3>
-              </div>
-
-              <p>
-                Access notes,
-                <br />
-                presentations, and
-                <br />
-                exam materials.
-              </p>
-            </Link>
-          </div>
-
-          <div className="find-section">
-            <h3>What you can find</h3>
-
-            <div className="find-items">
-              <Link to="/community?filter=notes" className="find-item">
-                <span className="find-icon">▤</span>
-                <span>Notes</span>
-              </Link>
-
-              <span className="find-separator"></span>
-
-              <Link to="/community?search=pptx" className="find-item">
-                <span className="find-icon">▱</span>
-                <span>Presentations</span>
-              </Link>
-
-              <span className="find-separator"></span>
-
-              <Link to="/community?filter=exam" className="find-item">
-                <span className="find-icon">◇</span>
-                <span>Exam materials</span>
-              </Link>
-
-              <span className="find-separator"></span>
-
-              <Link to="/community" className="find-item">
-                <span className="find-icon">♙</span>
-                <span>Student community</span>
-              </Link>
             </div>
           </div>
         </div>
@@ -173,43 +185,41 @@ function HomePage({
 
       <section className="features">
         <div className="feature-card">
-          <div className="feature-icon">▤</div>
+          <div className="feature-icon">
+            <PiNotebook />
+          </div>
           <div>
-            <h3>Notes & Presentations</h3>
-            <p>
-              Access high-quality notes and presentations shared by
-              students.
-            </p>
+            <h3>{t("home.feature1Title")}</h3>
+            <p>{t("home.feature1Text")}</p>
           </div>
         </div>
 
         <div className="feature-card">
-          <div className="feature-icon">♙</div>
+          <div className="feature-icon">
+            <PiChatsCircle />
+          </div>
           <div>
-            <h3>Student Community</h3>
-            <p>
-              Ask questions, share knowledge, and connect with peers.
-            </p>
+            <h3>{t("home.feature2Title")}</h3>
+            <p>{t("home.feature2Text")}</p>
           </div>
         </div>
 
         <div className="feature-card">
-          <div className="feature-icon">◇</div>
+          <div className="feature-icon">
+            <PiExam />
+          </div>
           <div>
-            <h3>Exam Materials</h3>
-            <p>
-              Browse past exams and study guides to prepare with
-              confidence.
-            </p>
+            <h3>{t("home.feature3Title")}</h3>
+            <p>{t("home.feature3Text")}</p>
           </div>
         </div>
       </section>
 
       <section className="resources-section">
         <div className="resources-title-row">
-          <h2>Recent resources</h2>
+          <h2>{t("home.recentResources")}</h2>
           <Link to="/community" className="resources-all-link">
-            View all
+            {t("home.viewAll")}
           </Link>
         </div>
 
@@ -220,13 +230,13 @@ function HomePage({
                 key={post._id}
                 className="resource-card"
                 href={`${API_URL}/api/posts/${post._id}/download`}
-                title={`Download ${post.file.originalName}`}
+                title={t("home.download", { name: post.file.originalName })}
               >
-                <div className="resource-icon">▤</div>
+                <FileTypeIcon name={post.file.originalName} variant="tile" className="resource-icon" />
                 <div className="resource-info">
                   <h3>{post.title}</h3>
                   <p>
-                    {fileExtension(post.file.originalName)} · {post.file.originalName}
+                    {fileExtension(post.file.originalName) || t("home.file")} · {post.file.originalName}
                   </p>
                 </div>
                 <span className="resource-time">{formatPostTime(post.createdAt)}</span>
@@ -238,8 +248,8 @@ function HomePage({
           </div>
         ) : (
           <div className="resources-empty">
-            No files shared yet.{" "}
-            <Link to="/community">Be the first to upload your notes →</Link>
+            {t("home.noFiles")}{" "}
+            <Link to="/community">{t("home.beFirst")}</Link>
           </div>
         )}
       </section>

@@ -3,14 +3,11 @@ const User = require("../models/User");
 
 const normalize = (text = "") => text.trim().toLowerCase();
 
-// GET /api/universities
-// All universities from the official register + how many StudyShare students
-// chose each of them. Students can choose only universities from this list.
 const getUniversities = async (req, res) => {
   try {
     const [universities, studentStats] = await Promise.all([
       University.find()
-        .select("name city voivodeship kind type www sourceUpdatedAt")
+        .select("name city voivodeship kind type www logo photo photoCredit sourceUpdatedAt")
         .sort({ name: 1 })
         .lean(),
       User.aggregate([
@@ -38,6 +35,9 @@ const getUniversities = async (req, res) => {
         kind: university.kind,
         type: university.type,
         www: university.www,
+        logo: university.logo || "",
+        photo: university.photo || "",
+        photoCredit: university.photo ? university.photoCredit : null,
         students: stats?.students || 0,
       };
     });

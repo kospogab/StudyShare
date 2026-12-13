@@ -1,29 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { FiPaperclip, FiSend, FiX } from "react-icons/fi";
 import Avatar from "../Avatar";
+import { useT } from "../../i18n/useLanguage";
 
 const MAX_LENGTH = 300;
 const ACCEPTED_FILES =
   ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.txt,.zip";
 
-// One-line input for a comment or a reply: grows while typing,
-// Enter sends, Shift+Enter makes a new line, paperclip attaches a file.
 function CommentComposer({
   user,
   onSubmit,
-  placeholder = "Write a comment...",
+  placeholder,
   initialText = "",
   compact = false,
   autoFocus = false,
   onCancel,
 }) {
+  const t = useT();
   const [text, setText] = useState(initialText);
   const [file, setFile] = useState(null);
   const [sending, setSending] = useState(false);
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  // grow the field up to ~5 lines
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -78,7 +77,7 @@ function CommentComposer({
           <span>{file.name}</span>
           <button
             type="button"
-            aria-label="Remove file"
+            aria-label={t("comments.removeFile")}
             onClick={() => {
               setFile(null);
               if (fileInputRef.current) fileInputRef.current.value = "";
@@ -98,12 +97,12 @@ function CommentComposer({
             rows={1}
             value={text}
             maxLength={MAX_LENGTH}
-            placeholder={placeholder}
+            placeholder={placeholder || t("comments.writeComment")}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={handleKeyDown}
           />
 
-          <label className="cm-icon-btn" title="Attach file">
+          <label className="cm-icon-btn" title={t("comments.attachFile")}>
             <FiPaperclip />
             <input
               ref={fileInputRef}
@@ -118,8 +117,8 @@ function CommentComposer({
           type="submit"
           className="cm-send-btn"
           disabled={!canSend}
-          aria-label="Send"
-          title="Send (Enter)"
+          aria-label={t("comments.send")}
+          title={t("comments.sendHint")}
         >
           <FiSend />
         </button>
@@ -128,7 +127,7 @@ function CommentComposer({
       <div className="cm-composer-footer">
         {compact && onCancel && (
           <button type="button" className="cm-link-btn" onClick={onCancel}>
-            Cancel
+            {t("common.cancel")}
           </button>
         )}
 

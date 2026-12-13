@@ -1,12 +1,3 @@
-// Restores the database (and uploaded files) from a backup made with `npm run backup:db`.
-//
-// Run:  npm run restore:db                         -> shows the list of backups
-//       npm run restore:db -- <backup> --yes       -> restores this backup
-//       npm run restore:db -- latest --yes         -> restores the newest backup
-//
-// Before restoring, the current state is saved automatically
-// (backups/before-restore_<date>), so a restore can always be undone.
-
 const fs = require("fs");
 const path = require("path");
 const { EJSON, BACKUPS_DIR, UPLOADS_DIR, copyFolder, createBackup, listBackups, mongoose } = require("./backupHelpers");
@@ -52,7 +43,6 @@ let backupName = args.find((arg) => !arg.startsWith("--"));
     await mongoose.connect(process.env.MONGO_URI);
     const db = mongoose.connection.db;
 
-    // safety copy of the current state
     const safety = await createBackup(`before-restore_${new Date().toISOString().slice(0, 19).replace("T", "_").replace(/:/g, "-")}`);
     console.log(`Current state saved to ${safety.folder}`);
 
@@ -62,7 +52,6 @@ let backupName = args.find((arg) => !arg.startsWith("--"));
         relaxed: false,
       });
 
-      // deleteMany (not drop) keeps the indexes, e.g. unique email
       await db.collection(name).deleteMany({});
       if (documents.length) await db.collection(name).insertMany(documents);
       console.log(`  ${name}: ${documents.length} documents restored`);

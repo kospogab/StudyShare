@@ -1,7 +1,9 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { API_URL } from "../config";
+import { useT } from "../i18n/useLanguage";
 
 function GroupInvitePage({ user, setActiveModal, showToast }) {
+  const t = useT();
   const { inviteCode } = useParams();
   const navigate = useNavigate();
 
@@ -27,27 +29,27 @@ function GroupInvitePage({ user, setActiveModal, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Could not join group", "error");
+        showToast(data.message || t("groups.toasts.joinFailed"), "error");
         return;
       }
 
-      showToast("You joined the group successfully!");
+      showToast(t("groups.toasts.joinedPlain"));
 
-      navigate("/profile");
+      navigate("/groups");
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
   return (
     <section className="profile-page">
       <div className="profile-card invite-page-card">
-        <h1>Group invitation</h1>
-        <p>You were invited to join a study group on StudyShare.</p>
+        <h1>{t("groupPage.invitationTitle")}</h1>
+        <p>{t("groupPage.invitationText")}</p>
 
         <button className="profile-save-btn" onClick={handleJoinGroup}>
-          Join group
+          {t("groupPage.join")}
         </button>
       </div>
     </section>

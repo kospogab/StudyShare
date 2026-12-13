@@ -1,4 +1,7 @@
 import { API_URL } from "../../config";
+import { formatStudyMeta } from "../../utils/studyLevels";
+import UserLink from "../UserLink";
+import { useT } from "../../i18n/useLanguage";
 
 function GroupMembersSection({
   group,
@@ -7,11 +10,13 @@ function GroupMembersSection({
   isOwner,
   ownerId,
   loadFriendsForGroup,
+  friendIds,
 }) {
+  const t = useT();
   return (
     <div className="group-members-section">
       <div className="group-members-title-row">
-        <h2>Members</h2>
+        <h2>{t("groupPage.members")}</h2>
 
         {isOwner && (
           <button
@@ -22,7 +27,7 @@ function GroupMembersSection({
               loadFriendsForGroup();
             }}
           >
-            Invite members
+            {t("groupPage.inviteMembers")}
           </button>
         )}
       </div>
@@ -34,26 +39,31 @@ function GroupMembersSection({
 
           return (
             <div className="group-member-card" key={memberId}>
-              <div className="friend-avatar">
+              <UserLink user={member} className="friend-avatar">
                 {member?.avatar?.filePath ? (
                   <img
                     src={`${API_URL}${member.avatar.filePath}`}
-                    alt={member?.fullName || "Deleted user"}
+                    alt={member?.fullName || t("common.deletedUser")}
                   />
                 ) : (
                   member?.fullName?.[0] || "D"
                 )}
-              </div>
+              </UserLink>
 
               <div>
-                <h3>{member?.fullName || "Deleted user"}</h3>
+                <h3><UserLink user={member}>{member?.fullName || t("common.deletedUser")}</UserLink></h3>
                 <p>
-                  {member?.university || "University"} •{" "}
-                  {member?.fieldOfStudy || "Field of study"}
+                  {member?.university || t("common.university")} •{" "}
+                  {formatStudyMeta(member)}
                 </p>
               </div>
 
-              {isMemberOwner && <span className="owner-badge">Owner</span>}
+              {(friendIds?.has(memberId) || isMemberOwner) && (
+                <div className="member-badges">
+                  {friendIds?.has(memberId) && <span className="friend-badge">{t("groupPage.friendBadge")}</span>}
+                  {isMemberOwner && <span className="owner-badge">{t("groupPage.owner")}</span>}
+                </div>
+              )}
 
               {isOwner && !isMemberOwner && (
                 <button
@@ -63,12 +73,12 @@ function GroupMembersSection({
                     setGroupPageActionModal({
                       type: "removeMember",
                       memberId,
-                      title: "Remove member?",
-                      text: "Are you sure you want to remove this member from the group?",
+                      title: t("groupPage.removeTitle"),
+                      text: t("groupPage.removeText"),
                     })
                   }
                 >
-                  Remove
+                  {t("groupPage.remove")}
                 </button>
               )}
             </div>

@@ -1,7 +1,5 @@
 const authorId = (item) => item?.author?._id || item?.author?.id || null;
 
-// Two messages in a row from the same person, written within 10 minutes,
-// are shown as one block (avatar and name only once).
 export const isSameAuthor = (previous, current) => {
   if (!previous || !current) return false;
   if (!authorId(previous) || authorId(previous) !== authorId(current)) return false;

@@ -1,5 +1,7 @@
+import { getLocale, translate } from "../i18n";
+
 export const formatPostTime = (date, currentTime = Date.now()) => {
-  if (!date) return "Just now";
+  if (!date) return translate("time.justNow");
 
   const postDate = new Date(date);
   const now = new Date(currentTime);
@@ -11,20 +13,20 @@ export const formatPostTime = (date, currentTime = Date.now()) => {
   const diffDays = Math.floor(diffHours / 24);
 
   if (diffSeconds < 120) {
-    return "Just now";
+    return translate("time.justNow");
   }
 
   if (diffMinutes < 60) {
-    return `${diffMinutes}m ago`;
+    return translate("time.minutesAgo", { n: diffMinutes });
   }
 
   if (diffHours < 24) {
-    return `${diffHours}h ago`;
+    return translate("time.hoursAgo", { n: diffHours });
   }
 
   if (diffDays < 7) {
-    return `${diffDays}d ago`;
+    return translate("time.daysAgo", { n: diffDays });
   }
 
-  return postDate.toLocaleDateString("en-GB");
+  return postDate.toLocaleDateString(getLocale());
 };

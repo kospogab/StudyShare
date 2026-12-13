@@ -1,8 +1,10 @@
+import { useT } from "../../i18n/useLanguage";
 function GroupPageActionModal({
   groupPageActionModal,
   setGroupPageActionModal,
   handleRemoveGroupMember,
 }) {
+  const t = useT();
   return (
     <div className="modal-overlay">
       <div className="confirm-modal">
@@ -15,7 +17,7 @@ function GroupPageActionModal({
             className="cancel-delete-btn"
             onClick={() => setGroupPageActionModal(null)}
           >
-            Cancel
+            {t("common.cancel")}
           </button>
 
           <button
@@ -29,7 +31,7 @@ function GroupPageActionModal({
               setGroupPageActionModal(null);
             }}
           >
-            Remove
+            {t("groupPage.remove")}
           </button>
         </div>
       </div>

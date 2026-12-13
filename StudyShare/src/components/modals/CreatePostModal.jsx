@@ -1,168 +1,291 @@
-function CreatePostModal({
-  setPostModalOpen,
-  newPost,
-  setNewPost,
-  handleCreatePost,
-}) {
+import { useEffect, useRef, useState } from "react";
+import { FiHelpCircle, FiClipboard, FiUploadCloud, FiX } from "react-icons/fi";
+import { PiNotebook } from "react-icons/pi";
+import Avatar from "../Avatar";
+import { POPULAR_TOPICS } from "../../data/popularTopics";
+import { emptyPost } from "../../utils/posts";
+import { useT } from "../../i18n/useLanguage";
+import FileTypeIcon from "../FileTypeIcon";
+
+const TITLE_LIMIT = 200;
+const CONTENT_LIMIT = 240;
+const MAX_TAGS = 8;
+const TAG_LIMIT = 15;
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const FILE_TYPES = [".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".txt", ".zip"];
+
+const CATEGORIES = [
+  { id: "question", icon: <FiHelpCircle /> },
+  { id: "exam", icon: <FiClipboard /> },
+  { id: "notes", icon: <PiNotebook /> },
+];
+
+const cleanTag = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").slice(0, TAG_LIMIT);
+
+const formatSize = (bytes, t) =>
+  bytes < 1024 * 1024
+    ? t("postModal.kb", { n: Math.max(1, Math.round(bytes / 1024)) })
+    : t("postModal.mb", { n: (bytes / 1024 / 1024).toFixed(1) });
+
+function CreatePostModal({ user, setPostModalOpen, newPost, setNewPost, handleCreatePost }) {
+  const t = useT();
+  const [tagInput, setTagInput] = useState("");
+  const [fileError, setFileError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const titleRef = useRef(null);
+
+  const category = CATEGORIES.find((item) => item.id === newPost.category) || CATEGORIES[0];
+  const categoryText = (item, field) => t(`postModal.categories.${item.id}.${field}`);
+  const tags = newPost.tags;
+  const canPublish = newPost.title.trim() && newPost.content.trim() && !publishing;
+
+  const close = () => {
+    setNewPost(emptyPost());
+    setPostModalOpen(false);
+  };
+
+  useEffect(() => {
+    titleRef.current?.focus();
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      setNewPost(emptyPost());
+      setPostModalOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setNewPost, setPostModalOpen]);
+
+  const update = (changes) => setNewPost({ ...newPost, ...changes });
+
+  const addTag = (text) => {
+    const tag = cleanTag(text);
+    setTagInput("");
+    if (!tag || tags.length >= MAX_TAGS || tags.includes(`#${tag}`)) return;
+    update({ tags: [...tags, `#${tag}`] });
+  };
+
+  const removeTag = (tag) => update({ tags: tags.filter((item) => item !== tag) });
+
+  const handleTagKey = (event) => {
+    if (["Enter", ",", " "].includes(event.key)) {
+      event.preventDefault();
+      addTag(tagInput);
+    } else if (event.key === "Backspace" && !tagInput && tags.length > 0) {
+      removeTag(tags[tags.length - 1]);
+    }
+  };
+
+  const pickFile = (file) => {
+    if (!file) return;
+    const extension = `.${file.name.split(".").pop().toLowerCase()}`;
+
+    if (!FILE_TYPES.includes(extension)) {
+      setFileError(t("postModal.fileTypeError"));
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      setFileError(t("postModal.fileSizeError"));
+      return;
+    }
+
+    setFileError("");
+    update({ file });
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!canPublish) return;
+    setPublishing(true);
+    await handleCreatePost(event);
+    setPublishing(false);
+  };
+
+  const suggestions = POPULAR_TOPICS.filter((topic) => !tags.includes(topic)).slice(0, 6);
+
   return (
     <div className="modal-overlay">
-      <div className="auth-modal create-post-modal">
-        <button
-          className="modal-close"
-          onClick={() => setPostModalOpen(false)}
-        >
-          ×
-        </button>
+      <form className="post-modal" onSubmit={submit}>
+        <header className="post-modal-header">
+          <div>
+            <h2>{t("postModal.title")}</h2>
+            {user && (
+              <p className="post-modal-author">
+                <Avatar user={user} size={22} />
+                <span>
+                  {t("postModal.postingAs", { name: "{name}" }).split("{name}")[0]}
+                  <strong>{user.fullName}</strong>
+                  {t("postModal.postingAs", { name: "{name}" }).split("{name}")[1]}
+                  {user.university && ` · ${user.university}`}
+                </span>
+              </p>
+            )}
+          </div>
 
-        <h2>Create post</h2>
-        <p>Share a question, note, or study tip with your community.</p>
+          <button type="button" className="post-modal-close" aria-label={t("common.close")} onClick={close}>
+            <FiX />
+          </button>
+        </header>
 
-        <form onSubmit={handleCreatePost}>
-          <label>Post title</label>
-          <input
-            type="text"
-            placeholder="Example: Does anyone have database notes?"
-            value={newPost.title}
-            maxLength={200}
-            onChange={(event) =>
-              setNewPost({ ...newPost, title: event.target.value })
-            }
-          />
-          <p className="form-hint">{newPost.title.length}/200 characters</p>
-
-          <label>Content</label>
-          <textarea
-            placeholder="Write your post..."
-            value={newPost.content}
-            maxLength={240}
-            onChange={(event) =>
-              setNewPost({ ...newPost, content: event.target.value })
-            }
-          />
-          <p className="form-hint">
-            {newPost.content.length}/240 characters
-          </p>
-
-          <label>Category</label>
-
-          <div className="custom-select">
-            <button
-              type="button"
-              className="custom-select-btn"
-              onClick={() =>
-                setNewPost({
-                  ...newPost,
-                  categoryOpen: !newPost.categoryOpen,
-                })
-              }
-            >
-              {newPost.category === "question" && "Question"}
-              {newPost.category === "exam" && "Exam tips"}
-              {newPost.category === "notes" && "Notes"}
-
-              <span>⌄</span>
-            </button>
-
-            {newPost.categoryOpen && (
-              <div className="custom-select-menu">
+        <div className="post-modal-body">
+          <fieldset className="post-field">
+            <legend>{t("postModal.whatSharing")}</legend>
+            <div className="post-categories">
+              {CATEGORIES.map((item) => (
                 <button
                   type="button"
-                  onClick={() =>
-                    setNewPost({
-                      ...newPost,
-                      category: "question",
-                      categoryOpen: false,
-                    })
-                  }
+                  key={item.id}
+                  className={`post-category ${item.id === category.id ? "active" : ""}`}
+                  aria-pressed={item.id === category.id}
+                  onClick={() => update({ category: item.id })}
                 >
-                  Question
+                  <span className="post-category-icon">{item.icon}</span>
+                  <span className="post-category-label">{categoryText(item, "label")}</span>
+                  <span className="post-category-hint">{categoryText(item, "hint")}</span>
                 </button>
+              ))}
+            </div>
+          </fieldset>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setNewPost({
-                      ...newPost,
-                      category: "exam",
-                      categoryOpen: false,
-                    })
-                  }
-                >
-                  Exam tips
-                </button>
+          <div className="post-field">
+            <div className="post-label-row">
+              <label htmlFor="post-title">{t("postModal.titleLabel")}</label>
+              <span className={newPost.title.length > TITLE_LIMIT - 20 ? "post-counter warn" : "post-counter"}>
+                {newPost.title.length}/{TITLE_LIMIT}
+              </span>
+            </div>
+            <input
+              id="post-title"
+              ref={titleRef}
+              type="text"
+              placeholder={categoryText(category, "title")}
+              value={newPost.title}
+              maxLength={TITLE_LIMIT}
+              onChange={(event) => update({ title: event.target.value })}
+            />
+          </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setNewPost({
-                      ...newPost,
-                      category: "notes",
-                      categoryOpen: false,
-                    })
-                  }
-                >
-                  Notes
-                </button>
+          <div className="post-field">
+            <div className="post-label-row">
+              <label htmlFor="post-content">{t("postModal.details")}</label>
+              <span className={newPost.content.length > CONTENT_LIMIT - 20 ? "post-counter warn" : "post-counter"}>
+                {newPost.content.length}/{CONTENT_LIMIT}
+              </span>
+            </div>
+            <textarea
+              id="post-content"
+              placeholder={categoryText(category, "content")}
+              value={newPost.content}
+              maxLength={CONTENT_LIMIT}
+              onChange={(event) => update({ content: event.target.value })}
+            />
+          </div>
+
+          <div className="post-field">
+            <div className="post-label-row">
+              <label htmlFor="post-tags">{t("postModal.tags")}</label>
+              <span className="post-counter">
+                {tags.length}/{MAX_TAGS}
+              </span>
+            </div>
+
+            <div className="post-tags-input" onClick={() => document.getElementById("post-tags")?.focus()}>
+              {tags.map((tag) => (
+                <span className="post-tag-chip" key={tag}>
+                  {tag}
+                  <button type="button" aria-label={t("postModal.removeTag", { tag })} onClick={() => removeTag(tag)}>
+                    <FiX />
+                  </button>
+                </span>
+              ))}
+              {tags.length < MAX_TAGS && (
+                <input
+                  id="post-tags"
+                  type="text"
+                  placeholder={tags.length ? t("postModal.addAnotherTag") : t("postModal.tagPlaceholder")}
+                  value={tagInput}
+                  onChange={(event) => setTagInput(event.target.value.replace(/,/g, ""))}
+                  onKeyDown={handleTagKey}
+                  onBlur={() => tagInput && addTag(tagInput)}
+                />
+              )}
+            </div>
+
+            {tags.length < MAX_TAGS && suggestions.length > 0 && (
+              <div className="post-tag-suggestions">
+                <span>{t("postModal.popular")}</span>
+                {suggestions.map((topic) => (
+                  <button type="button" key={topic} onClick={() => addTag(topic)}>
+                    {topic}
+                  </button>
+                ))}
               </div>
             )}
           </div>
 
-          <label>Tags</label>
-          <input
-            type="text"
-            placeholder="informatyka, математика, zarządzanie"
-            value={newPost.tags}
-            onChange={(event) => {
-              let value = event.target.value;
-
-              value = value.toLowerCase();
-
-              value = value.replace(/[^\p{L}\p{N},\s#]/gu, "");
-
-              const tags = value.split(",").map((tag) => tag.trim());
-              const realTags = tags.filter((tag) => tag.length > 0);
-
-              const hasTooManyTags = realTags.length > 8;
-              const hasTooLongTag = realTags.some((tag) => {
-                const cleanTag = tag.startsWith("#") ? tag.slice(1) : tag;
-                return cleanTag.length > 15;
-              });
-
-              if (hasTooManyTags || hasTooLongTag) {
-                return;
-              }
-
-              setNewPost({ ...newPost, tags: value });
-            }}
-          />
-          <p className="form-hint">Maximum 8 tags, 15 characters each.</p>
-
-          <label>Attachment</label>
-
-          <div className="file-upload-box">
-            <label className="file-upload-btn" htmlFor="post-file">
-              Choose file
-            </label>
-
-            <span className="file-upload-name">
-              {newPost.file ? newPost.file.name : "No file selected"}
+          <div className="post-field">
+            <span className="post-field-title">
+              {t("postModal.attachment")} <span className="post-optional">{t("postModal.optional")}</span>
             </span>
+
+            {newPost.file ? (
+              <div className="post-file">
+                <FileTypeIcon name={newPost.file.name} variant="tile" className="post-file-type" />
+                <span className="post-file-info">
+                  <strong>{newPost.file.name}</strong>
+                  <span>{formatSize(newPost.file.size, t)}</span>
+                </span>
+                <button type="button" aria-label={t("postModal.removeFile")} onClick={() => update({ file: null })}>
+                  <FiX />
+                </button>
+              </div>
+            ) : (
+              <label
+                htmlFor="post-file"
+                className={`post-dropzone ${dragging ? "dragging" : ""}`}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragging(false);
+                  pickFile(event.dataTransfer.files[0]);
+                }}
+              >
+                <FiUploadCloud />
+                <span>
+                  <strong>{t("postModal.dropFile")}</strong> {t("postModal.or")} <u>{t("postModal.browse")}</u>
+                </span>
+                <small>{t("postModal.fileTypes")}</small>
+              </label>
+            )}
 
             <input
               id="post-file"
+              className="post-file-input"
               type="file"
-              accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.txt,.zip"
-              onChange={(event) =>
-                setNewPost({ ...newPost, file: event.target.files[0] })
-              }
+              accept={FILE_TYPES.join(",")}
+              onChange={(event) => {
+                pickFile(event.target.files[0]);
+                event.target.value = "";
+              }}
             />
-          </div>
 
-          <button type="submit" className="auth-submit-btn">
-            Publish post
+            {fileError && <p className="post-error">{fileError}</p>}
+          </div>
+        </div>
+
+        <footer className="post-modal-footer">
+          <button type="button" className="post-cancel-btn" onClick={close}>
+            {t("common.cancel")}
           </button>
-        </form>
-      </div>
+          <button type="submit" className="post-publish-btn" disabled={!canPublish}>
+            {publishing ? t("postModal.publishing") : t("postModal.publish")}
+          </button>
+        </footer>
+      </form>
     </div>
   );
 }

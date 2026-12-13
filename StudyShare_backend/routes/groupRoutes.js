@@ -3,6 +3,7 @@ const {
   createGroup,
   getMyGroups,
   getPublicGroups,
+  getMyUniversityGroups,
   joinPublicGroup,
   joinGroupByInvite,
   deleteGroup,
@@ -32,6 +33,7 @@ const router = express.Router();
 router.post("/", protect, upload.single("avatar"), createGroup);
 router.get("/my", protect, getMyGroups);
 router.get("/public", getPublicGroups);
+router.get("/my-universities", protect, getMyUniversityGroups);
 router.post("/join/:inviteCode", protect, joinGroupByInvite);
 router.post("/:id/join", protect, joinPublicGroup);
 router.delete("/:id", protect, deleteGroup);

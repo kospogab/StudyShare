@@ -1,9 +1,11 @@
+import { useT } from "../../i18n/useLanguage";
 function GroupActionModal({
   groupActionModal,
   setGroupActionModal,
   handleLeaveGroup,
   handleDeleteGroup,
 }) {
+  const t = useT();
   return (
     <div className="modal-overlay">
       <div className="confirm-modal">
@@ -16,7 +18,7 @@ function GroupActionModal({
             className="cancel-delete-btn"
             onClick={() => setGroupActionModal(null)}
           >
-            Cancel
+            {t("common.cancel")}
           </button>
 
           <button
@@ -38,7 +40,7 @@ function GroupActionModal({
               setGroupActionModal(null);
             }}
           >
-            {groupActionModal.type === "delete" ? "Delete" : "Leave"}
+            {groupActionModal.type === "delete" ? t("common.delete") : t("groups.leave")}
           </button>
         </div>
       </div>

@@ -2,8 +2,8 @@ import { useState } from "react";
 import CommentItem from "./CommentItem";
 import CommentComposer from "./CommentComposer";
 import { isSameAuthor } from "./commentUtils";
+import { useT } from "../../i18n/useLanguage";
 
-// A top-level comment with its replies and the reply input.
 function CommentThread({
   comment,
   grouped,
@@ -15,14 +15,15 @@ function CommentThread({
   onAddReply,
   fileHref,
   onDownloadFile,
+  highlightId,
 }) {
+  const t = useT();
   const replies = comment.replies || [];
-  const [showReplies, setShowReplies] = useState(false);
-  // text the reply field starts with ("@Name "), null = reply field closed
+  const [showReplies, setShowReplies] = useState(() => replies.some((reply) => reply._id === highlightId));
   const [replyDraft, setReplyDraft] = useState(null);
 
   const startReply = (target) => {
-    setReplyDraft(`@${target.author?.fullName || "Student"} `);
+    setReplyDraft(`@${target.author?.fullName || t("common.student")} `);
   };
 
   return (
@@ -30,6 +31,7 @@ function CommentThread({
       <CommentItem
         item={comment}
         grouped={grouped}
+        highlighted={comment._id === highlightId}
         canDelete={canDelete(comment)}
         onDelete={() => onDeleteComment(comment._id)}
         onReply={allowReplies && user ? () => startReply(comment) : undefined}
@@ -47,8 +49,8 @@ function CommentThread({
             >
               <span className="cm-replies-line" />
               {showReplies
-                ? "Hide replies"
-                : `View ${replies.length} ${replies.length === 1 ? "reply" : "replies"}`}
+                ? t("comments.hideReplies")
+                : t("comments.viewReplies", { count: replies.length })}
             </button>
           )}
 
@@ -58,6 +60,7 @@ function CommentThread({
                 key={reply._id}
                 item={reply}
                 small
+                highlighted={reply._id === highlightId}
                 grouped={index > 0 && isSameAuthor(replies[index - 1], reply)}
                 canDelete={canDelete(reply)}
                 onDelete={() => onDeleteReply(comment._id, reply._id)}
@@ -74,7 +77,7 @@ function CommentThread({
               compact
               autoFocus
               initialText={replyDraft}
-              placeholder="Write a reply..."
+              placeholder={t("comments.writeReply")}
               onCancel={() => setReplyDraft(null)}
               onSubmit={async (reply) => {
                 const ok = await onAddReply(comment._id, reply);

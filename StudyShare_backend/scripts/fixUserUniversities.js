@@ -1,10 +1,3 @@
-// One-time fix for users who typed their university by hand (before the list was introduced).
-// - small typo (max 2 different letters)  -> replaced with the official name
-// - unknown name                          -> cleared, the user chooses again from the list
-//
-// Run:  npm run fix:universities            (only shows what would change)
-//       npm run fix:universities -- --apply (saves the changes)
-
 const dotenv = require("dotenv");
 const mongoose = require("mongoose");
 const User = require("../models/User");
@@ -17,7 +10,6 @@ const APPLY = process.argv.includes("--apply");
 const simplify = (text = "") =>
   text.toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 
-// number of letter changes needed to turn a into b (Levenshtein distance)
 const distance = (a, b) => {
   const row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {

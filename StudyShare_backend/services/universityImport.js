@@ -1,8 +1,3 @@
-// Imports all active Polish universities from the official RAD-on open data API
-// (register POL-on, Ministry of Science and Higher Education) into MongoDB.
-// Used by scripts/importUniversities.js and automatically on server start
-// when the universities collection is still empty.
-
 const University = require("../models/University");
 
 const API_URL = "https://radon.nauka.gov.pl/opendata/polon/institutions";
@@ -25,7 +20,6 @@ const normalizeWww = (www) => {
   return /^https?:\/\//i.test(url) ? url : `http://${url}`;
 };
 
-// lastRefresh comes as a string with milliseconds, e.g. "1750836894677"
 const parseTimestamp = (value) => {
   const date = new Date(Number(value));
   return Number.isNaN(date.getTime()) ? new Date() : date;
@@ -35,7 +29,6 @@ async function fetchAllInstitutions(log) {
   const all = [];
   let token = null;
 
-  // the API returns 100 records per page and a token for the next page
   for (let page = 0; page < 50; page++) {
     const url = `${API_URL}?resultNumbers=${PAGE_SIZE}${token ? `&token=${encodeURIComponent(token)}` : ""}`;
     const response = await fetch(url);
@@ -60,7 +53,6 @@ async function fetchAllInstitutions(log) {
 async function importUniversities({ log = console.log } = {}) {
   const institutions = await fetchAllInstitutions(log);
 
-  // only universities (not research institutes) that are currently operating
   const universities = institutions.filter(
     (item) => KIND[item.iKindName] && item.status === "Działająca",
   );
@@ -72,6 +64,7 @@ async function importUniversities({ log = console.log } = {}) {
         $set: {
           radonId: item.institutionUuid,
           name: item.name.trim(),
+          regon: item.regon || "",
           city: item.city || "",
           voivodeship: item.voivodeship || "",
           kind: KIND[item.iKindName],
@@ -97,7 +90,6 @@ async function importUniversities({ log = console.log } = {}) {
   };
 }
 
-// On a fresh database (e.g. after cloning the project) load the universities automatically.
 async function importUniversitiesIfEmpty() {
   try {
     if ((await University.estimatedDocumentCount()) > 0) return;

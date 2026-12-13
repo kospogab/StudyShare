@@ -2,6 +2,8 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { validateUniversity } = require("../services/universityLookup");
+const { checkEmail, normalizeEmail } = require("../services/emailCheck");
+const { adminEmail } = require("../services/adminAccount");
 
 const generateToken = (userId) => {
   return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
@@ -9,9 +11,20 @@ const generateToken = (userId) => {
   });
 };
 
+const checkEmailAddress = async (req, res) => {
+  const result =
+    normalizeEmail(req.query.email) === adminEmail() ? { ok: true } : await checkEmail(req.query.email);
+  return res.status(200).json({
+    ok: result.ok,
+    message: result.message || "",
+    suggestion: result.suggestion || "",
+  });
+};
+
 const registerUser = async (req, res) => {
   try {
-    const { fullName, email, password, university, fieldOfStudy } = req.body;
+    const { fullName, password, university, fieldOfStudy } = req.body;
+    const email = normalizeEmail(req.body.email);
 
     if (!fullName || !email || !password) {
       return res.status(400).json({
@@ -25,6 +38,12 @@ const registerUser = async (req, res) => {
       });
     }
 
+    const emailCheck = await checkEmail(email);
+
+    if (!emailCheck.ok) {
+      return res.status(400).json({ message: emailCheck.message, field: "email" });
+    }
+
     const existingUser = await User.findOne({ email });
 
     if (existingUser) {
@@ -33,7 +52,6 @@ const registerUser = async (req, res) => {
       });
     }
 
-    // only universities from the official register can be saved
     const universityCheck = await validateUniversity(university);
 
     if (!universityCheck.ok) {
@@ -57,9 +75,15 @@ const registerUser = async (req, res) => {
         fullName: user.fullName,
         email: user.email,
         university: user.university,
+        extraUniversities: user.extraUniversities,
         fieldOfStudy: user.fieldOfStudy,
         specialization: user.specialization,
+        studyLevel: user.studyLevel,
         studyYear: user.studyYear,
+        studySemester: user.studySemester,
+        studyDuration: user.studyDuration,
+        professorYears: user.professorYears,
+        bio: user.bio,
         avatar: user.avatar,
         role: user.role,
         savedPosts: user.savedPosts,
@@ -79,7 +103,8 @@ const registerUser = async (req, res) => {
 
 const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { password } = req.body;
+    const email = normalizeEmail(req.body.email);
 
     if (!email || !password) {
       return res.status(400).json({
@@ -90,6 +115,12 @@ const loginUser = async (req, res) => {
     const user = await User.findOne({ email });
 
     if (!user) {
+      const emailCheck = await checkEmail(email);
+
+      if (!emailCheck.ok) {
+        return res.status(400).json({ message: emailCheck.message, field: "email" });
+      }
+
       return res.status(401).json({
         message: "Invalid email or password",
       });
@@ -110,9 +141,15 @@ const loginUser = async (req, res) => {
         fullName: user.fullName,
         email: user.email,
         university: user.university,
+        extraUniversities: user.extraUniversities,
         fieldOfStudy: user.fieldOfStudy,
         specialization: user.specialization,
+        studyLevel: user.studyLevel,
         studyYear: user.studyYear,
+        studySemester: user.studySemester,
+        studyDuration: user.studyDuration,
+        professorYears: user.professorYears,
+        bio: user.bio,
         avatar: user.avatar,
         role: user.role,
         savedPosts: user.savedPosts,
@@ -131,6 +168,7 @@ const loginUser = async (req, res) => {
 };
 
 module.exports = {
+  checkEmailAddress,
   registerUser,
   loginUser,
 };

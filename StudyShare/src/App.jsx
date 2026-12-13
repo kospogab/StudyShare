@@ -5,11 +5,16 @@ import "./styles/comments.css";
 import "./styles/community.css";
 import "./styles/home.css";
 import "./styles/universities.css";
+import "./styles/post-modal.css";
+import "./styles/user-profile.css";
 import "./styles/responsive.css";
 import { API_URL } from "./config";
+import { emptyPost } from "./utils/posts";
 import CommunityPage from "./pages/CommunityPage";
 import UniversitiesPage from "./pages/UniversitiesPage";
 import ProfilePage from "./pages/ProfilePage";
+import GroupsPage from "./pages/GroupsPage";
+import UserProfilePage from "./pages/UserProfilePage";
 import GroupInvitePage from "./pages/GroupInvitePage";
 import GroupPage from "./pages/GroupPage";
 import NotFoundPage from "./pages/NotFoundPage";
@@ -30,14 +35,15 @@ import {
   clearSession,
   loadSavedUser,
 } from "./utils/session";
+import { useT } from "./i18n/useLanguage";
 
 function App() {
+  const t = useT();
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
 
   const [activeModal, setActiveModal] = useState(null);
 
-  // logged-in user from the browser storage (only if the token is still valid)
   const [user, setUser] = useState(loadSavedUser);
 
   const [commentsModalPost, setCommentsModalPost] = useState(null);
@@ -49,9 +55,6 @@ function App() {
 
   const toastTimerRef = useRef(null);
 
-  // Shows a message for 2.5 seconds. A new message cancels the old timer,
-  // so an old timer can no longer hide a newer message too early.
-  // useCallback: the same function on every render, so pages can use it in useEffect safely
   const showToast = useCallback((message, type = "success") => {
     clearTimeout(toastTimerRef.current);
 
@@ -81,14 +84,9 @@ function App() {
   const [navbarNotificationsOpen, setNavbarNotificationsOpen] = useState(false);
   const [navbarFriendRequests, setNavbarFriendRequests] = useState([]);
   const [navbarGroupInvites, setNavbarGroupInvites] = useState([]);
+  const [navbarActivity, setNavbarActivity] = useState({ notifications: [], unreadCount: 0 });
 
-  const [newPost, setNewPost] = useState({
-    title: "",
-    content: "",
-    category: "question",
-    tags: "",
-    file: null,
-  });
+  const [newPost, setNewPost] = useState(emptyPost);
 
   const [loginData, setLoginData] = useState({
     email: "",
@@ -103,11 +101,12 @@ function App() {
 
   const location = useLocation();
 
-  const knownRoutes = ["/", "/universities", "/community", "/profile"];
+  const knownRoutes = ["/", "/universities", "/community", "/groups", "/profile"];
 
-  const isGroupPage = location.pathname.startsWith("/groups/");
+  const isDynamicPage =
+    location.pathname.startsWith("/groups/") || location.pathname.startsWith("/users/");
   const isNotFoundPage =
-    !knownRoutes.includes(location.pathname) && !isGroupPage;
+    !knownRoutes.includes(location.pathname) && !isDynamicPage;
 
   useEffect(() => {
     const fetchPosts = async () => {
@@ -134,11 +133,9 @@ function App() {
     return () => clearInterval(intervalId);
   }, []);
 
-  // Home page form: saves university + field of study to the profile
-  // and opens Community filtered by that university.
   const handleGetStarted = async () => {
     if (!university.trim() || !fieldOfStudy.trim()) {
-      showToast("Please enter your university and field of study.", "error");
+      showToast(t("app.enterUniversity"), "error");
       return;
     }
 
@@ -165,21 +162,20 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Profile update failed", "error");
+        showToast(data.message || t("app.profileUpdateFailed"), "error");
         return;
       }
 
       setUser(data.user);
       localStorage.setItem("studyshare_user", JSON.stringify(data.user));
 
-      showToast("Your university and field of study were saved!");
+      showToast(t("app.universitySaved"));
       navigate(`/community?search=${encodeURIComponent(university.trim())}`);
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
-
 
   const handleCreatePost = async (event) => {
     event.preventDefault();
@@ -190,7 +186,7 @@ function App() {
     }
 
     if (!newPost.title || !newPost.content) {
-      showToast("Please enter post title and content.", "error");
+      showToast(t("app.enterPost"), "error");
       return;
     }
 
@@ -203,17 +199,7 @@ function App() {
       formData.append("content", newPost.content);
       formData.append("category", newPost.category);
 
-      const tagsArray = newPost.tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter((tag) => tag.length > 0)
-        .map((tag) => {
-          const cleanTag = tag.startsWith("#") ? tag.slice(1) : tag;
-
-          return `#${cleanTag.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")}`;
-        });
-
-      formData.append("tags", JSON.stringify(tagsArray));
+      formData.append("tags", JSON.stringify(newPost.tags));
 
       if (newPost.file) {
         formData.append("file", newPost.file);
@@ -230,26 +216,20 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Post creation failed", "error");
+        showToast(data.message || t("app.postCreateFailed"), "error");
         return;
       }
 
       setPosts([data.post, ...posts]);
 
-      setNewPost({
-        title: "",
-        content: "",
-        category: "question",
-        tags: "",
-        file: null,
-      });
+      setNewPost(emptyPost());
 
       setPostModalOpen(false);
 
-      showToast("Post created successfully!");
+      showToast(t("app.postCreated"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -275,7 +255,7 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Saving post failed", "error");
+        showToast(data.message || t("app.saveFailed"), "error");
         return;
       }
 
@@ -288,7 +268,7 @@ function App() {
       localStorage.setItem("studyshare_user", JSON.stringify(updatedUser));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -296,7 +276,7 @@ function App() {
     event.preventDefault();
 
     if (!loginData.email || !loginData.password) {
-      showToast("Please fill in all login fields.", "error");
+      showToast(t("auth.fillLogin"), "error");
       return;
     }
 
@@ -313,7 +293,7 @@ function App() {
 
       if (!response.ok) {
         setAuthErrorMessage(
-          data.message || "Incorrect email or password. Please try again.",
+          data.message || t("auth.wrongCredentials"),
         );
 
         return;
@@ -326,10 +306,10 @@ function App() {
       setAuthErrorMessage("");
       setActiveModal(null);
 
-      showToast(`Welcome back, ${data.user.fullName}!`);
+      showToast(t("auth.welcomeBack", { name: data.user.fullName }));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -341,7 +321,7 @@ function App() {
       !registerData.email ||
       !registerData.password
     ) {
-      showToast("Please fill in all registration fields.", "error");
+      showToast(t("auth.fillRegister"), "error");
       return;
     }
 
@@ -363,7 +343,7 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Registration failed", "error");
+        showToast(data.message || t("auth.registrationFailed"), "error");
         return;
       }
 
@@ -373,19 +353,19 @@ function App() {
       setUser(data.user);
       setActiveModal(null);
 
-      showToast(`Account created. Welcome, ${data.user.fullName}!`);
+      showToast(t("auth.accountCreated", { name: data.user.fullName }));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
-  // clears everything that belongs to the logged-in user
   const resetSessionState = () => {
     clearSession();
     setUser(null);
     setNavbarFriendRequests([]);
     setNavbarGroupInvites([]);
+    setNavbarActivity({ notifications: [], unreadCount: 0 });
     setNavbarNotificationsOpen(false);
   };
 
@@ -394,10 +374,9 @@ function App() {
     setLogoutModalOpen(false);
     navigate("/");
 
-    showToast("Logged out successfully!");
+    showToast(t("auth.loggedOut"));
   };
 
-  // the server answered 401 (token expired / account deleted): log out and ask to log in again
   const handleSessionExpired = useEffectEvent(() => {
     if (!user) return;
 
@@ -406,10 +385,9 @@ function App() {
     setPostModalOpen(false);
     setAuthErrorMessage("");
     setActiveModal("login");
-    showToast("Your session has expired. Please log in again.", "error");
+    showToast(t("auth.sessionExpired"), "error");
   });
 
-  // login / logout in another browser tab
   const handleStorageChange = useEffectEvent((event) => {
     if (event.key !== TOKEN_KEY && event.key !== USER_KEY && event.key !== null) return;
     setUser(loadSavedUser());
@@ -450,7 +428,7 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Like failed", "error");
+        showToast(data.message || t("app.likeFailed"), "error");
         return;
       }
 
@@ -467,13 +445,10 @@ function App() {
       );
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
-
-  // Sends a comment or a reply (text + optional file) and updates the post everywhere.
-  // Returns true on success, so the input field knows it can clear itself.
   const submitComment = async (url, { text, file }) => {
     if (!user) {
       setActiveModal("login");
@@ -505,7 +480,7 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Comment failed", "error");
+        showToast(data.message || t("app.commentFailed"), "error");
         return false;
       }
 
@@ -519,7 +494,7 @@ function App() {
       return true;
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
       return false;
     }
   };
@@ -532,7 +507,7 @@ function App() {
       comment,
     );
 
-    if (ok) showToast("Comment added successfully!");
+    if (ok) showToast(t("app.commentAdded"));
     return ok;
   };
 
@@ -544,7 +519,7 @@ function App() {
       reply,
     );
 
-    if (ok) showToast("Reply added successfully!");
+    if (ok) showToast(t("app.replyAdded"));
     return ok;
   };
 
@@ -574,7 +549,7 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Post delete failed", "error");
+        showToast(data.message || t("app.postDeleteFailed"), "error");
         return;
       }
 
@@ -586,10 +561,10 @@ function App() {
 
       setDeleteModalPostId(null);
 
-      showToast("Post deleted successfully!");
+      showToast(t("app.postDeleted"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -619,7 +594,7 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Comment delete failed", "error");
+        showToast(data.message || t("app.commentDeleteFailed"), "error");
         return;
       }
 
@@ -631,10 +606,10 @@ function App() {
 
       setCommentsModalPost(data.post);
 
-      showToast("Comment deleted successfully!");
+      showToast(t("app.commentDeleted"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -664,7 +639,7 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Reply delete failed", "error");
+        showToast(data.message || t("app.replyDeleteFailed"), "error");
         return;
       }
 
@@ -676,24 +651,39 @@ function App() {
 
       setCommentsModalPost(data.post);
 
-      showToast("Reply deleted successfully!");
+      showToast(t("app.replyDeleted"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
-
 
   const loadNavbarNotifications = useCallback(async () => {
     const currentUserId = user?.id || user?._id;
 
-    // nobody is logged in: nothing to load (handleLogout already clears the lists)
     if (!currentUserId) {
       return;
     }
 
     try {
       const token = localStorage.getItem("studyshare_token");
+
+      const activityResponse = await fetch(`${API_URL}/api/notifications`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const activityData = activityResponse.ok ? await activityResponse.json() : null;
+      const dismissedFriends = new Set(activityData?.dismissedFriendRequests || []);
+      const dismissedGroups = new Set(activityData?.dismissedGroupInvites || []);
+
+      if (activityData) {
+        setNavbarActivity({
+          notifications: activityData.notifications || [],
+          unreadCount: activityData.unreadCount || 0,
+        });
+      }
 
       const groupsResponse = await fetch(
         `${API_URL}/api/groups/invites/my`,
@@ -707,7 +697,11 @@ function App() {
       const groupsData = await groupsResponse.json();
 
       if (groupsResponse.ok) {
-        setNavbarGroupInvites(Array.isArray(groupsData) ? groupsData : []);
+        setNavbarGroupInvites(
+          (Array.isArray(groupsData) ? groupsData : []).filter(
+            (group) => !dismissedGroups.has(String(group._id)),
+          ),
+        );
       } else {
         setNavbarGroupInvites([]);
       }
@@ -724,7 +718,11 @@ function App() {
       const friendsData = await friendsResponse.json();
 
       if (friendsResponse.ok) {
-        setNavbarFriendRequests(friendsData.received || []);
+        setNavbarFriendRequests(
+          (friendsData.received || []).filter(
+            (requestUser) => !dismissedFriends.has(String(requestUser._id || requestUser.id)),
+          ),
+        );
       } else {
         setNavbarFriendRequests([]);
       }
@@ -742,7 +740,6 @@ function App() {
       return;
     }
 
-    // load right after login, then refresh every 10 seconds
     const firstLoad = setTimeout(loadNavbarNotifications, 0);
     const notificationsInterval = setInterval(loadNavbarNotifications, 10000);
 
@@ -770,7 +767,61 @@ function App() {
   }, []);
 
   const navbarNotificationsCount =
-    navbarFriendRequests.length + navbarGroupInvites.length;
+    navbarFriendRequests.length + navbarGroupInvites.length + navbarActivity.unreadCount;
+
+  const activityRequest = (method) =>
+    fetch(`${API_URL}/api/notifications${method === "PUT" ? "/read-all" : ""}`, {
+      method,
+      headers: { Authorization: `Bearer ${localStorage.getItem("studyshare_token")}` },
+    }).catch((error) => console.error(error));
+
+  const markActivityRead = () => {
+    if (navbarActivity.unreadCount === 0) return;
+    setNavbarActivity((previous) => ({ ...previous, unreadCount: 0 }));
+    activityRequest("PUT");
+  };
+
+  const clearActivity = () => {
+    setNavbarActivity({ notifications: [], unreadCount: 0 });
+    setNavbarFriendRequests([]);
+    setNavbarGroupInvites([]);
+    activityRequest("DELETE");
+  };
+
+  const openActivity = async (notification) => {
+    setNavbarNotificationsOpen(false);
+    const highlightId = notification.replyId || notification.commentId;
+
+    if (notification.groupPost && notification.group) {
+      const params = new URLSearchParams({ post: notification.groupPost._id });
+      if (highlightId) params.set("comment", highlightId);
+      navigate(`/groups/${notification.group._id}?${params}`);
+      return;
+    }
+
+    if (!notification.post) return;
+
+    navigate("/community");
+
+    try {
+      const response = await fetch(`${API_URL}/api/posts`);
+      const data = await response.json();
+
+      if (!response.ok) return;
+
+      setPosts(data);
+      const post = data.find((item) => item._id === notification.post._id);
+
+      if (post) {
+        setCommentsModalPost({ ...post, highlightId });
+      } else {
+        showToast(t("app.postWasDeleted"), "error");
+      }
+    } catch (error) {
+      console.error(error);
+      showToast(t("common.connectionError"), "error");
+    }
+  };
 
   return (
     <div className="page">
@@ -789,6 +840,10 @@ function App() {
           navbarGroupInvites={navbarGroupInvites}
           loadNavbarNotifications={loadNavbarNotifications}
           navbarNotificationsCount={navbarNotificationsCount}
+          navbarActivity={navbarActivity.notifications}
+          onNotificationsOpened={markActivityRead}
+          onOpenActivity={openActivity}
+          onClearActivity={clearActivity}
         />
       )}
 
@@ -846,6 +901,35 @@ function App() {
         />
 
         <Route
+          path="/groups"
+          element={
+            <main className="main">
+              <GroupsPage
+                user={user}
+                refreshNotifications={loadNavbarNotifications}
+                setActiveModal={setActiveModal}
+                showToast={showToast}
+              />
+            </main>
+          }
+        />
+
+        <Route
+          path="/users/:userId"
+          element={
+            <main className="main">
+              <UserProfilePage
+                key={location.pathname}
+                user={user}
+                refreshNotifications={loadNavbarNotifications}
+                setActiveModal={setActiveModal}
+                showToast={showToast}
+              />
+            </main>
+          }
+        />
+
+        <Route
           path="/profile"
           element={
             <main className="main">
@@ -854,6 +938,7 @@ function App() {
                 refreshNotifications={loadNavbarNotifications}
                 setUser={setUser}
                 setActiveModal={setActiveModal}
+                setLogoutModalOpen={setLogoutModalOpen}
                 showToast={showToast}
               />
             </main>
@@ -918,6 +1003,7 @@ function App() {
 
       {postModalOpen && (
         <CreatePostModal
+          user={user}
           setPostModalOpen={setPostModalOpen}
           newPost={newPost}
           setNewPost={setNewPost}
@@ -929,8 +1015,9 @@ function App() {
         <CommentsModal
           postTitle={commentsModalPost.title}
           comments={commentsModalPost.comments}
+          highlightId={commentsModalPost.highlightId}
           user={user}
-          canDelete={(item) => isAuthor(item, user)}
+          canDelete={(item) => user?.role === "admin" || isAuthor(item, user)}
           onClose={() => setCommentsModalPost(null)}
           onAddComment={handleAddComment}
           onAddReply={handleAddReply}
@@ -946,9 +1033,9 @@ function App() {
 
       {deleteModalPostId && (
         <ConfirmModal
-          title="Delete post?"
-          message="Are you sure you want to delete this post? This action cannot be undone."
-          confirmLabel="Delete"
+          title={t("app.deletePostTitle")}
+          message={t("app.deletePostMessage")}
+          confirmLabel={t("common.delete")}
           onCancel={() => setDeleteModalPostId(null)}
           onConfirm={() => handleDeletePost(deleteModalPostId)}
         />
@@ -958,9 +1045,9 @@ function App() {
 
       {logoutModalOpen && (
         <ConfirmModal
-          title="Log out?"
-          message="Are you sure you want to log out of your account?"
-          confirmLabel="Log out"
+          title={t("auth.logoutTitle")}
+          message={t("auth.logoutMessage")}
+          confirmLabel={t("common.logOut")}
           confirmClassName="confirm-logout-btn"
           onCancel={() => setLogoutModalOpen(false)}
           onConfirm={handleLogout}

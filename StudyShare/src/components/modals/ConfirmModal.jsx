@@ -1,12 +1,15 @@
-// Reusable "Are you sure?" dialog (delete post, log out, ...)
+import { useT } from "../../i18n/useLanguage";
 function ConfirmModal({
   title,
   message,
   confirmLabel,
   confirmClassName = "confirm-delete-btn",
+  secondaryLabel,
+  onSecondary,
   onCancel,
   onConfirm,
 }) {
+  const t = useT();
   return (
     <div className="modal-overlay">
       <div className="confirm-modal">
@@ -15,8 +18,14 @@ function ConfirmModal({
 
         <div className="confirm-actions">
           <button type="button" className="cancel-delete-btn" onClick={onCancel}>
-            Cancel
+            {t("common.cancel")}
           </button>
+
+          {secondaryLabel && (
+            <button type="button" className="cancel-delete-btn" onClick={onSecondary}>
+              {secondaryLabel}
+            </button>
+          )}
 
           <button type="button" className={confirmClassName} onClick={onConfirm}>
             {confirmLabel}

@@ -9,6 +9,7 @@ const {
   removeFriend,
   deleteAccount,
   getFriendRequests,
+  getPublicProfile,
 } = require("../controllers/userController");
 const { protect } = require("../middleware/authMiddleware");
 const upload = require("../middleware/uploadMiddleware");
@@ -23,6 +24,7 @@ router.post("/friends/accept/:id", protect, acceptFriendRequest);
 router.post("/friends/decline/:id", protect, declineFriendRequest);
 
 router.get("/friend-requests", protect, getFriendRequests);
+router.get("/:id/profile", protect, getPublicProfile);
 
 router.put("/profile", protect, upload.single("avatar"), updateProfile);
 router.delete("/account", protect, deleteAccount);

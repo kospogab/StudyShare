@@ -1,4 +1,5 @@
 import { API_URL } from "../../config";
+import { useT } from "../../i18n/useLanguage";
 
 function AddMembersModal({
   group,
@@ -8,6 +9,7 @@ function AddMembersModal({
   setSelectedGroupMembers,
   handleAddGroupMembers,
 }) {
+  const t = useT();
   return (
     <div className="modal-overlay">
       <div className="auth-modal group-modal">
@@ -21,8 +23,8 @@ function AddMembersModal({
           ×
         </button>
 
-        <h2>Add members</h2>
-        <p>Select friends you want to add to this group.</p>
+        <h2>{t("groupPage.addMembersTitle")}</h2>
+        <p>{t("groupPage.addMembersSubtitle")}</p>
 
         <form onSubmit={handleAddGroupMembers}>
           {groupFriends.length > 0 ? (
@@ -78,12 +80,12 @@ function AddMembersModal({
             </div>
           ) : (
             <div className="profile-empty-state small">
-              You have no friends to add.
+              {t("groupPage.noFriendsToAdd")}
             </div>
           )}
 
           <button type="submit" className="auth-submit-btn">
-            Invite selected members
+            {t("groupPage.inviteSelected")}
           </button>
         </form>
       </div>

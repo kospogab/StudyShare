@@ -3,9 +3,8 @@ import { FiMessageSquare, FiX } from "react-icons/fi";
 import CommentThread from "./CommentThread";
 import CommentComposer from "./CommentComposer";
 import { isSameAuthor } from "./commentUtils";
+import { useT } from "../../i18n/useLanguage";
 
-// Comments window used both for Community posts and for group posts.
-// Group posts have no replies, so they pass allowReplies={false}.
 function CommentsModal({
   postTitle,
   comments = [],
@@ -20,11 +19,18 @@ function CommentsModal({
   fileHref,
   onDownloadFile,
   onLoginClick,
+  highlightId,
 }) {
+  const t = useT();
   const listRef = useRef(null);
   const previousCount = useRef(comments.length);
 
-  // scroll down to a comment that was just added
+  useEffect(() => {
+    if (!highlightId || !listRef.current) return;
+    const target = listRef.current.querySelector(`[data-comment-id="${highlightId}"]`);
+    target?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [highlightId]);
+
   useEffect(() => {
     if (comments.length > previousCount.current && listRef.current) {
       listRef.current.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
@@ -32,7 +38,6 @@ function CommentsModal({
     previousCount.current = comments.length;
   }, [comments.length]);
 
-  // Esc closes the window
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key === "Escape") onClose();
@@ -53,16 +58,23 @@ function CommentsModal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="cm-modal" role="dialog" aria-label="Comments">
+      <div
+        className="cm-modal"
+        role="dialog"
+        aria-label={t("comments.title")}
+        onClickCapture={(event) => {
+          if (event.target.closest?.("a.user-link")) onClose();
+        }}
+      >
         <header className="cm-header">
           <div className="cm-header-text">
             <h2>
-              Comments <span className="cm-count">{total}</span>
+              {t("comments.title")} <span className="cm-count">{total}</span>
             </h2>
             <p title={postTitle}>{postTitle}</p>
           </div>
 
-          <button type="button" className="cm-close-btn" onClick={onClose} aria-label="Close">
+          <button type="button" className="cm-close-btn" onClick={onClose} aria-label={t("comments.close")}>
             <FiX />
           </button>
         </header>
@@ -71,8 +83,8 @@ function CommentsModal({
           {comments.length === 0 ? (
             <div className="cm-empty">
               <FiMessageSquare />
-              <h3>No comments yet</h3>
-              <p>Start the discussion — ask a question or share a tip.</p>
+              <h3>{t("comments.emptyTitle")}</h3>
+              <p>{t("comments.emptyText")}</p>
             </div>
           ) : (
             comments.map((comment, index) => {
@@ -95,6 +107,7 @@ function CommentsModal({
                   onAddReply={onAddReply}
                   fileHref={fileHref}
                   onDownloadFile={onDownloadFile}
+                  highlightId={highlightId}
                 />
               );
             })
@@ -105,9 +118,9 @@ function CommentsModal({
           <CommentComposer user={user} onSubmit={onAddComment} />
         ) : (
           <div className="cm-login-hint">
-            <span>Log in to join the discussion.</span>
+            <span>{t("comments.loginHint")}</span>
             <button type="button" onClick={onLoginClick}>
-              Log in
+              {t("common.logIn")}
             </button>
           </div>
         )}

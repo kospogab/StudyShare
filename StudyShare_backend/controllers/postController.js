@@ -1,9 +1,9 @@
 const Post = require("../models/Post");
 const User = require("../models/User");
 const path = require("path");
+const { canModerate } = require("../services/permissions");
+const { notify, removeNotifications } = require("../services/notifications");
 
-// commentsCount = top-level comments + all their replies
-// (the same number the user sees in the comments window)
 const recountComments = (postId) =>
   Post.updateOne({ _id: postId }, [
     {
@@ -24,7 +24,7 @@ const recountComments = (postId) =>
         },
       },
     },
-  ], { updatePipeline: true }); // array = aggregation pipeline update
+  ], { updatePipeline: true });
 
 const downloadPostFile = async (req, res) => {
   try {
@@ -49,6 +49,9 @@ const downloadPostFile = async (req, res) => {
   }
 };
 
+const TITLE_MAX_LENGTH = 200;
+const CONTENT_MAX_LENGTH = 240;
+
 const createPost = async (req, res) => {
   try {
     const { title, content, category, tags } = req.body;
@@ -59,9 +62,9 @@ const createPost = async (req, res) => {
       });
     }
 
-    if (title.length > 340 || content.length > 340) {
+    if (title.trim().length > TITLE_MAX_LENGTH || content.trim().length > CONTENT_MAX_LENGTH) {
       return res.status(400).json({
-        message: "Title and content must be maximum 340 characters",
+        message: `Title can be up to ${TITLE_MAX_LENGTH} characters and content up to ${CONTENT_MAX_LENGTH}`,
       });
     }
 
@@ -105,7 +108,7 @@ const createPost = async (req, res) => {
 
     const populatedPost = await Post.findById(post._id).populate(
       "author",
-      "fullName university fieldOfStudy avatar",
+      "fullName university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
     );
 
     return res.status(201).json({
@@ -123,7 +126,7 @@ const createPost = async (req, res) => {
 const getPosts = async (req, res) => {
   try {
     const posts = await Post.find()
-      .populate("author", "fullName university fieldOfStudy avatar")
+      .populate("author", "fullName university fieldOfStudy studyLevel studyYear studySemester professorYears avatar")
       .populate("comments.author", "fullName avatar")
       .populate("comments.replies.author", "fullName avatar")
       .sort({ createdAt: -1 });
@@ -236,8 +239,15 @@ const addComment = async (req, res) => {
 
     await recountComments(postId);
 
+    await notify([{ recipient: updatedPostRaw.author, type: "post_comment" }], {
+      actor: req.user._id,
+      post: updatedPostRaw._id,
+      commentId: updatedPostRaw.comments.at(-1)?._id,
+      text,
+    });
+
     const updatedPost = await Post.findById(postId)
-      .populate("author", "fullName university fieldOfStudy avatar")
+      .populate("author", "fullName university fieldOfStudy studyLevel studyYear studySemester professorYears avatar")
       .populate("comments.author", "fullName avatar")
       .populate("comments.replies.author", "fullName avatar");
 
@@ -316,8 +326,24 @@ const addReply = async (req, res) => {
 
     await recountComments(id);
 
+    const repliedComment = updatedPostRaw.comments.id(commentId);
+
+    await notify(
+      [
+        { recipient: repliedComment?.author, type: "comment_reply" },
+        { recipient: updatedPostRaw.author, type: "post_reply" },
+      ],
+      {
+        actor: req.user._id,
+        post: updatedPostRaw._id,
+        commentId,
+        replyId: repliedComment?.replies.at(-1)?._id,
+        text,
+      },
+    );
+
     const updatedPost = await Post.findById(id)
-      .populate("author", "fullName university fieldOfStudy avatar")
+      .populate("author", "fullName university fieldOfStudy studyLevel studyYear studySemester professorYears avatar")
       .populate("comments.author", "fullName avatar")
       .populate("comments.replies.author", "fullName avatar");
 
@@ -387,13 +413,14 @@ const deletePost = async (req, res) => {
       });
     }
 
-    if (post.author.toString() !== req.user._id.toString()) {
+    if (!canModerate(req.user, post.author)) {
       return res.status(403).json({
         message: "You can delete only your own posts",
       });
     }
 
     await Post.findByIdAndDelete(postId);
+    await removeNotifications({ post: postId });
 
     return res.status(200).json({
       message: "Post deleted successfully",
@@ -430,7 +457,7 @@ const deleteComment = async (req, res) => {
       });
     }
 
-    if (comment.author.toString() !== req.user._id.toString()) {
+    if (!canModerate(req.user, comment.author)) {
       return res.status(403).json({
         message: "You can delete only your own comments",
       });
@@ -445,9 +472,10 @@ const deleteComment = async (req, res) => {
     });
 
     await recountComments(id);
+    await removeNotifications({ post: id, commentId });
 
     const updatedPost = await Post.findById(id)
-      .populate("author", "fullName university fieldOfStudy avatar")
+      .populate("author", "fullName university fieldOfStudy studyLevel studyYear studySemester professorYears avatar")
       .populate("comments.author", "fullName avatar")
       .populate("comments.replies.author", "fullName avatar");
 
@@ -495,7 +523,7 @@ const deleteReply = async (req, res) => {
       });
     }
 
-    if (reply.author.toString() !== req.user._id.toString()) {
+    if (!canModerate(req.user, reply.author)) {
       return res.status(403).json({
         message: "You can delete only your own replies",
       });
@@ -516,9 +544,10 @@ const deleteReply = async (req, res) => {
     );
 
     await recountComments(id);
+    await removeNotifications({ post: id, replyId });
 
     const updatedPost = await Post.findById(id)
-      .populate("author", "fullName university fieldOfStudy avatar")
+      .populate("author", "fullName university fieldOfStudy studyLevel studyYear studySemester professorYears avatar")
       .populate("comments.author", "fullName avatar")
       .populate("comments.replies.author", "fullName avatar");
 

@@ -1,13 +1,16 @@
 const mongoose = require("mongoose");
 
-// Polish universities imported from the official RAD-on / POL-on register
-// of the Ministry of Science (see scripts/importUniversities.js).
 const universitySchema = new mongoose.Schema(
   {
     radonId: {
       type: String,
       required: true,
       unique: true,
+    },
+
+    regon: {
+      type: String,
+      default: "",
     },
 
     name: {
@@ -26,14 +29,12 @@ const universitySchema = new mongoose.Schema(
       default: "",
     },
 
-    // public / private / church
     kind: {
       type: String,
       enum: ["public", "private", "church"],
       required: true,
     },
 
-    // academic (uczelnia akademicka) / vocational (uczelnia zawodowa)
     type: {
       type: String,
       enum: ["academic", "vocational", ""],
@@ -43,6 +44,22 @@ const universitySchema = new mongoose.Schema(
     www: {
       type: String,
       default: "",
+    },
+
+    logo: {
+      type: String,
+      default: "",
+    },
+
+    photo: {
+      type: String,
+      default: "",
+    },
+
+    photoCredit: {
+      author: { type: String, default: "" },
+      license: { type: String, default: "" },
+      url: { type: String, default: "" },
     },
 
     sourceUpdatedAt: {

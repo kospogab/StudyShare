@@ -1,6 +1,10 @@
 import { FiMessageSquare, FiHeart } from "react-icons/fi";
 import { API_URL } from "../../config";
 import { plural, countComments, countLikes } from "../../utils/counts";
+import { formatStudyMeta } from "../../utils/studyLevels";
+import UserLink from "../UserLink";
+import { useT } from "../../i18n/useLanguage";
+import FileTypeIcon from "../FileTypeIcon";
 
 function GroupPostsSection({
   user,
@@ -8,22 +12,26 @@ function GroupPostsSection({
   setGroupPostModalOpen,
   setGroupCommentsPost,
   isOwner,
+  canPost = true,
   handleDeleteGroupPost,
   handleLikeGroupPost,
   handleDownloadGroupPostFile,
 }) {
+  const t = useT();
   return (
     <div className="group-posts-section">
       <div className="group-members-title-row">
-        <h2>Group posts</h2>
+        <h2>{t("groupPage.postsTitle")}</h2>
 
-        <button
-          type="button"
-          className="add-members-btn"
-          onClick={() => setGroupPostModalOpen(true)}
-        >
-          Create post
-        </button>
+        {canPost && (
+          <button
+            type="button"
+            className="add-members-btn"
+            onClick={() => setGroupPostModalOpen(true)}
+          >
+            {t("groupPage.createPost")}
+          </button>
+        )}
       </div>
 
       {groupPosts.length > 0 ? (
@@ -40,7 +48,7 @@ function GroupPostsSection({
               <div className="group-post-card" key={post._id}>
                 <div className="group-post-top-row">
                   <div className="group-post-author">
-                    <div className="friend-avatar">
+                    <UserLink user={post.author} className="friend-avatar">
                       {post.author?.avatar?.filePath ? (
                         <img
                           src={`${API_URL}${post.author.avatar.filePath}`}
@@ -49,13 +57,13 @@ function GroupPostsSection({
                       ) : (
                         post.author?.fullName?.[0] || "S"
                       )}
-                    </div>
+                    </UserLink>
 
                     <div>
-                      <h3>{post.author?.fullName || "Student"}</h3>
+                      <h3><UserLink user={post.author}>{post.author?.fullName || t("common.student")}</UserLink></h3>
                       <p>
-                        {post.author?.university || "University"} •{" "}
-                        {post.author?.fieldOfStudy || "Field of study"}
+                        {post.author?.university || t("common.university")} •{" "}
+                        {formatStudyMeta(post.author)}
                       </p>
                     </div>
                   </div>
@@ -66,7 +74,7 @@ function GroupPostsSection({
                       className="delete-group-post-btn"
                       onClick={() => handleDeleteGroupPost(post._id)}
                     >
-                      Delete
+                      {t("common.delete")}
                     </button>
                   )}
                 </div>
@@ -85,7 +93,8 @@ function GroupPostsSection({
                       )
                     }
                   >
-                    {post.file.originalName}
+                    <FileTypeIcon name={post.file.originalName} />
+                    <span>{post.file.originalName}</span>
                   </button>
                 )}
 
@@ -124,7 +133,7 @@ function GroupPostsSection({
         </div>
       ) : (
         <div className="profile-empty-state">
-          No posts in this group yet.
+          {t("groupPage.noPosts")}
         </div>
       )}
     </div>

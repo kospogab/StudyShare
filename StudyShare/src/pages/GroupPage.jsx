@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { API_URL } from "../config";
 import GroupMembersSection from "../components/group/GroupMembersSection";
@@ -10,8 +10,15 @@ import ConfirmModal from "../components/modals/ConfirmModal";
 import { isAuthor } from "../components/comments/commentUtils";
 import GroupPageActionModal from "../components/group/GroupPageActionModal";
 import { plural } from "../utils/counts";
+import { FiCheckCircle } from "react-icons/fi";
+import Avatar from "../components/Avatar";
+import UniversityLogo from "../components/UniversityLogo";
+import UserLink from "../components/UserLink";
+import { useT } from "../i18n/useLanguage";
+import { translate } from "../i18n";
 
 function GroupPage({ user, setActiveModal, showToast }) {
+  const t = useT();
   const { groupId } = useParams();
   const navigate = useNavigate();
 
@@ -33,9 +40,28 @@ function GroupPage({ user, setActiveModal, showToast }) {
 
   const [groupCommentsPost, setGroupCommentsPost] = useState(null);
 
-
   const [groupPageActionModal, setGroupPageActionModal] = useState(null);
   const [confirmDeletePostId, setConfirmDeletePostId] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [leaveModalOpen, setLeaveModalOpen] = useState(false);
+  const [membershipBusy, setMembershipBusy] = useState(false);
+  const [deleteGroupModalOpen, setDeleteGroupModalOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedPostId = searchParams.get("post");
+  const linkedCommentId = searchParams.get("comment");
+
+  useEffect(() => {
+    if (!user?.id) return;
+
+    fetch(`${API_URL}/api/users/friends`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem("studyshare_token")}` },
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (data) setGroupFriends(data.friends || []);
+      })
+      .catch((error) => console.error(error));
+  }, [user?.id]);
 
   useEffect(() => {
     const fetchGroup = async () => {
@@ -60,8 +86,8 @@ function GroupPage({ user, setActiveModal, showToast }) {
         const data = await response.json();
 
         if (!response.ok) {
-          showToast(data.message || "Could not load group", "error");
-          navigate("/profile");
+          showToast(data.message || translate("groupPage.loadFailed"), "error");
+          navigate("/groups");
           return;
         }
 
@@ -78,25 +104,45 @@ function GroupPage({ user, setActiveModal, showToast }) {
 
         const postsData = await postsResponse.json();
 
-        if (postsResponse.ok) {
-          setGroupPosts(postsData);
+        setGroupPosts(postsResponse.ok ? postsData : []);
+
+        if (linkedPostId) {
+          const linkedPost = postsResponse.ok ? postsData.find((post) => post._id === linkedPostId) : null;
+
+          if (linkedPost) {
+            setGroupCommentsPost({ ...linkedPost, highlightId: linkedCommentId });
+          } else {
+            showToast(translate("app.postWasDeleted"), "error");
+          }
+
+          setSearchParams({}, { replace: true });
         }
       } catch (error) {
         console.error(error);
-        showToast("Server connection error. Check if backend is running.", "error");
+        showToast(translate("common.connectionError"), "error");
       } finally {
         setGroupLoading(false);
       }
     };
 
     fetchGroup();
-  }, [groupId, user?.id, setActiveModal, navigate, showToast]);
+  }, [
+    groupId,
+    user?.id,
+    setActiveModal,
+    navigate,
+    showToast,
+    reloadKey,
+    linkedPostId,
+    linkedCommentId,
+    setSearchParams,
+  ]);
 
   if (groupLoading) {
     return (
       <section className="group-page">
         <div className="profile-card">
-          <h1>Loading group...</h1>
+          <h1>{t("groupPage.loading")}</h1>
         </div>
       </section>
     );
@@ -108,12 +154,72 @@ function GroupPage({ user, setActiveModal, showToast }) {
 
   const isOwner = group.owner?._id === user?.id || group.owner?.id === user?.id;
   const ownerId = (group.owner?._id || group.owner?.id || "").toString();
+  const isGroupMember = group.members?.some((member) => (member._id || member.id) === user?.id);
+  const isAdmin = user?.role === "admin";
+  const canModerate = isOwner || isAdmin;
+  const canAdminDelete = isAdmin && !isOwner && !group.university;
+
+  const deleteGroup = async () => {
+    setDeleteGroupModalOpen(false);
+
+    try {
+      const response = await fetch(`${API_URL}/api/groups/${group._id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${localStorage.getItem("studyshare_token")}` },
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showToast(data.message || t("groupPage.deleteFailed"), "error");
+        return;
+      }
+
+      showToast(t("groupPage.deleted"));
+      navigate("/community");
+    } catch {
+      showToast(t("common.connectionError"), "error");
+    }
+  };
+
+  const changeMembership = async (action) => {
+    setMembershipBusy(true);
+
+    try {
+      const response = await fetch(`${API_URL}/api/groups/${group._id}/${action}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("studyshare_token")}` },
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        showToast(data.message || t("common.somethingWentWrong"), "error");
+        return;
+      }
+
+      if (action === "leave" && group.privacy !== "public") {
+        showToast(t("groups.toasts.leftNamed", { name: group.name }));
+        navigate("/groups");
+        return;
+      }
+
+      showToast(
+        action === "join"
+          ? t("groups.toasts.joined", { name: group.name })
+          : t("groups.toasts.leftNamed", { name: group.name }),
+      );
+      setReloadKey((key) => key + 1);
+    } catch {
+      showToast(t("common.connectionError"), "error");
+    } finally {
+      setMembershipBusy(false);
+    }
+  };
 
   const handleCreateGroupPost = async (event) => {
     event.preventDefault();
 
     if (!newGroupPost.title.trim() || !newGroupPost.content.trim()) {
-      showToast("Please enter title and content.", "error");
+      showToast(t("groupPage.enterPost"), "error");
       return;
     }
 
@@ -142,7 +248,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Group post create failed", "error");
+        showToast(data.message || t("groupPage.postCreateFailed"), "error");
         return;
       }
 
@@ -156,10 +262,10 @@ function GroupPage({ user, setActiveModal, showToast }) {
 
       setGroupPostModalOpen(false);
 
-      showToast("Group post created successfully!");
+      showToast(t("groupPage.postCreated"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -167,7 +273,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
     event.preventDefault();
 
     if (selectedGroupMembers.length === 0) {
-      showToast("Select at least one friend.", "error");
+      showToast(t("groupPage.selectFriend"), "error");
       return;
     }
 
@@ -191,7 +297,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Members invite failed", "error");
+        showToast(data.message || t("groupPage.inviteFailed"), "error");
         return;
       }
 
@@ -199,13 +305,10 @@ function GroupPage({ user, setActiveModal, showToast }) {
       setAddMembersModalOpen(false);
       setSelectedGroupMembers([]);
 
-      showToast("Members invited successfully!", "success");
+      showToast(t("groupPage.invited"), "success");
     } catch (error) {
       console.error(error);
-      showToast(
-        "Server connection error. Check if backend is running.",
-        "error",
-      );
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -226,16 +329,16 @@ function GroupPage({ user, setActiveModal, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Member remove failed", "error");
+        showToast(data.message || t("groupPage.removeFailed"), "error");
         return;
       }
 
       setGroup(data.group);
 
-      showToast("Member removed successfully!");
+      showToast(t("groupPage.removed"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -259,7 +362,6 @@ function GroupPage({ user, setActiveModal, showToast }) {
     }
   };
 
-  // the "Delete" button only opens the confirmation window
   const handleDeleteGroupPost = (postId) => setConfirmDeletePostId(postId);
 
   const deleteGroupPost = async (postId) => {
@@ -281,7 +383,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Group post delete failed", "error");
+        showToast(data.message || t("groupPage.postDeleteFailed"), "error");
         return;
       }
 
@@ -289,10 +391,10 @@ function GroupPage({ user, setActiveModal, showToast }) {
         prevPosts.filter((post) => post._id !== postId),
       );
 
-      showToast("Group post deleted successfully!");
+      showToast(t("groupPage.postDeleted"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -313,7 +415,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Like failed", "error");
+        showToast(data.message || t("app.likeFailed"), "error");
         return;
       }
 
@@ -324,11 +426,10 @@ function GroupPage({ user, setActiveModal, showToast }) {
       );
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
-  // returns true on success so the comment field can clear itself
   const handleAddGroupPostComment = async ({ text, file }) => {
     if (!groupCommentsPost || !text.trim()) {
       return false;
@@ -358,7 +459,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Comment add failed", "error");
+        showToast(data.message || t("groupPage.commentAddFailed"), "error");
         return false;
       }
 
@@ -369,11 +470,11 @@ function GroupPage({ user, setActiveModal, showToast }) {
       );
 
       setGroupCommentsPost(data.post);
-      showToast("Comment added successfully!");
+      showToast(t("app.commentAdded"));
       return true;
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
       return false;
     }
   };
@@ -382,7 +483,6 @@ function GroupPage({ user, setActiveModal, showToast }) {
     if (!groupCommentsPost) {
       return;
     }
-
 
     try {
       const token = localStorage.getItem("studyshare_token");
@@ -400,7 +500,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Comment delete failed", "error");
+        showToast(data.message || t("app.commentDeleteFailed"), "error");
         return;
       }
 
@@ -412,10 +512,10 @@ function GroupPage({ user, setActiveModal, showToast }) {
 
       setGroupCommentsPost(data.post);
 
-      showToast("Comment deleted successfully!");
+      showToast(t("app.commentDeleted"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -437,7 +537,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
       );
 
       if (!response.ok) {
-        showToast("File download failed", "error");
+        showToast(t("common.fileDownloadFailed"), "error");
         return;
       }
 
@@ -454,7 +554,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
       window.URL.revokeObjectURL(fileUrl);
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -472,7 +572,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
       );
 
       if (!response.ok) {
-        showToast("File download failed", "error");
+        showToast(t("common.fileDownloadFailed"), "error");
         return;
       }
 
@@ -489,7 +589,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
       window.URL.revokeObjectURL(fileUrl);
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -499,34 +599,95 @@ function GroupPage({ user, setActiveModal, showToast }) {
         <button
           type="button"
           className="group-back-btn"
-          onClick={() => navigate("/profile?tab=groups")}
+          onClick={() => navigate("/groups")}
         >
-          ← Back to groups
+          {t("groupPage.back")}
         </button>
 
         <div className="group-page-header">
-          <div className="group-page-avatar">
-            {group.avatar?.filePath ? (
-              <img
-                src={`${API_URL}${group.avatar.filePath}`}
-                alt={group.name}
-              />
-            ) : (
-              group.name?.[0] || "G"
-            )}
-          </div>
+          {group.university ? (
+            <UniversityLogo
+              university={{
+                name: group.name,
+                logo: group.avatar?.filePath?.startsWith("/logos/") ? group.avatar.filePath : "",
+                photo: group.avatar?.filePath?.startsWith("/photos/") ? group.avatar.filePath : "",
+              }}
+              size="xl"
+            />
+          ) : (
+            <div className="group-page-avatar">
+              {group.avatar?.filePath ? (
+                <img
+                  src={`${API_URL}${group.avatar.filePath}`}
+                  alt={group.name}
+                />
+              ) : (
+                group.name?.[0] || "G"
+              )}
+            </div>
+          )}
 
           <div>
             <h1>{group.name}</h1>
-            <p>{group.description || "No description"}</p>
+            <p>{group.description || t("groups.noDescription")}</p>
+
+            {group.owner?.fullName && (
+              <p className="group-page-owner">
+                {t("groupPage.createdBy")}
+                <UserLink user={group.owner} className="group-page-owner-link">
+                  <Avatar user={group.owner} size={22} />
+                  <strong>{group.owner.fullName}</strong>
+                </UserLink>
+                {group.owner.role === "admin" && (
+                  <FiCheckCircle className="verified-icon" title={t("common.officialAccount")} />
+                )}
+              </p>
+            )}
 
             <span className="group-page-badge">
-              {group.privacy === "public" && "Public"}
-              {group.privacy === "friends" && "Friends only"}
-              {group.privacy === "link" && "Link only"}
+              {group.university && t("groups.privacy.official")}
+              {!group.university && group.privacy === "public" && t("groups.privacy.public")}
+              {group.privacy === "friends" && t("groups.privacy.friends")}
+              {group.privacy === "link" && t("groups.privacy.link")}
               {" • "}
               {plural(group.members?.length || 0, "member")}
             </span>
+
+            {(group.canJoin || (isGroupMember && !isOwner) || canAdminDelete) && (
+              <div className="group-page-membership">
+                {group.canJoin && (
+                  <button
+                    type="button"
+                    className="group-join-btn"
+                    disabled={membershipBusy}
+                    onClick={() => changeMembership("join")}
+                  >
+                    {membershipBusy ? t("groupPage.joining") : t("groupPage.join")}
+                  </button>
+                )}
+
+                {isGroupMember && !isOwner && (
+                  <button
+                    type="button"
+                    className="leave-group-btn"
+                    disabled={membershipBusy}
+                    onClick={() => setLeaveModalOpen(true)}
+                  >
+                    {t("groupPage.leave")}
+                  </button>
+                )}
+
+                {canAdminDelete && (
+                  <button
+                    type="button"
+                    className="delete-group-btn"
+                    onClick={() => setDeleteGroupModalOpen(true)}
+                  >
+                    {t("groupPage.delete")}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -547,10 +708,10 @@ function GroupPage({ user, setActiveModal, showToast }) {
                   `${window.location.origin}/groups/invite/${group.inviteCode}`,
                 );
 
-                showToast("Invite link copied!");
+                showToast(t("groups.linkCopied"));
               }}
             >
-              Copy
+              {t("groups.copy")}
             </button>
           </div>
         )}
@@ -562,6 +723,7 @@ function GroupPage({ user, setActiveModal, showToast }) {
           isOwner={isOwner}
           ownerId={ownerId}
           loadFriendsForGroup={loadFriendsForGroup}
+          friendIds={new Set(groupFriends.map((friend) => String(friend._id || friend.id)))}
         />
 
         <GroupPostsSection
@@ -569,7 +731,8 @@ function GroupPage({ user, setActiveModal, showToast }) {
           groupPosts={groupPosts}
           setGroupPostModalOpen={setGroupPostModalOpen}
           setGroupCommentsPost={setGroupCommentsPost}
-          isOwner={isOwner}
+          isOwner={canModerate}
+          canPost={isGroupMember || isOwner}
           handleDeleteGroupPost={handleDeleteGroupPost}
           handleLikeGroupPost={handleLikeGroupPost}
           handleDownloadGroupPostFile={handleDownloadGroupPostFile}
@@ -600,9 +763,10 @@ function GroupPage({ user, setActiveModal, showToast }) {
         <CommentsModal
           postTitle={groupCommentsPost.title}
           comments={groupCommentsPost.comments}
+          highlightId={groupCommentsPost.highlightId}
           user={user}
           allowReplies={false}
-          canDelete={(item) => isOwner || isAuthor(item, user)}
+          canDelete={(item) => canModerate || isAuthor(item, user)}
           onClose={() => setGroupCommentsPost(null)}
           onAddComment={handleAddGroupPostComment}
           onDeleteComment={handleDeleteGroupPostComment}
@@ -618,11 +782,35 @@ function GroupPage({ user, setActiveModal, showToast }) {
 
       {confirmDeletePostId && (
         <ConfirmModal
-          title="Delete group post?"
-          message="This post and its comments will be removed for all members."
-          confirmLabel="Delete"
+          title={t("groupPage.deletePostTitle")}
+          message={t("groupPage.deletePostText")}
+          confirmLabel={t("common.delete")}
           onCancel={() => setConfirmDeletePostId(null)}
           onConfirm={() => deleteGroupPost(confirmDeletePostId)}
+        />
+      )}
+
+      {deleteGroupModalOpen && (
+        <ConfirmModal
+          title={t("groups.deleteTitle")}
+          message={t("groupPage.deleteGroupText", { name: group.name })}
+          confirmLabel={t("common.delete")}
+          onCancel={() => setDeleteGroupModalOpen(false)}
+          onConfirm={deleteGroup}
+        />
+      )}
+
+      {leaveModalOpen && (
+        <ConfirmModal
+          title={t("groups.leaveTitle")}
+          message={t("groupPage.leaveText", { name: group.name })}
+          confirmLabel={t("groups.leave")}
+          confirmClassName="confirm-leave-btn"
+          onCancel={() => setLeaveModalOpen(false)}
+          onConfirm={() => {
+            setLeaveModalOpen(false);
+            changeMembership("leave");
+          }}
         />
       )}
 

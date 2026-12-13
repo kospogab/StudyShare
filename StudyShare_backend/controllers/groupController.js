@@ -1,7 +1,27 @@
 const crypto = require("crypto");
 const Group = require("../models/Group");
+const User = require("../models/User");
 const GroupPost = require("../models/GroupPost");
 const path = require("path");
+const fs = require("fs");
+const { canModerate, isAdmin } = require("../services/permissions");
+const { notify, removeNotifications } = require("../services/notifications");
+
+const MAX_OWNED_GROUPS = 5;
+const {
+  findUniversityGroups,
+  canJoinUniversityGroup,
+  universitiesOf,
+} = require("../services/universityGroups");
+
+const restoreInviteNotifications = (groupId, userIds) => {
+  if (!userIds.length) return null;
+
+  return User.updateMany(
+    { _id: { $in: userIds } },
+    { $pull: { dismissedGroupInvites: groupId } },
+  );
+};
 
 const createGroup = async (req, res) => {
   try {
@@ -11,6 +31,19 @@ const createGroup = async (req, res) => {
       return res.status(400).json({
         message: "Group name is required",
       });
+    }
+
+    if (!isAdmin(req.user)) {
+      const ownedGroups = await Group.countDocuments({ owner: req.user._id, university: null });
+
+      if (ownedGroups >= MAX_OWNED_GROUPS) {
+        if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
+
+        return res.status(400).json({
+          message: `You can create up to ${MAX_OWNED_GROUPS} groups. Delete one of your groups to create a new one.`,
+          limit: MAX_OWNED_GROUPS,
+        });
+      }
     }
 
     const parsedInvitedUsers = invitedUsers ? JSON.parse(invitedUsers) : [];
@@ -45,6 +78,8 @@ const createGroup = async (req, res) => {
       invitedUsers: parsedInvitedUsers,
       inviteCode,
     });
+
+    await restoreInviteNotifications(group._id, parsedInvitedUsers);
 
     const populatedGroup = await Group.findById(group._id)
       .populate("owner", "fullName email avatar")
@@ -85,8 +120,9 @@ const getPublicGroups = async (req, res) => {
   try {
     const groups = await Group.find({
       privacy: "public",
+      university: null,
     })
-      .populate("owner", "fullName avatar")
+      .populate("owner", "fullName avatar role")
       .populate("members", "fullName avatar")
       .sort({ createdAt: -1 });
 
@@ -94,6 +130,20 @@ const getPublicGroups = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       message: "Server error while loading public groups",
+      error: error.message,
+    });
+  }
+};
+
+const getMyUniversityGroups = async (req, res) => {
+  try {
+    const groups = await findUniversityGroups(universitiesOf(req.user));
+    await Group.populate(groups, { path: "owner", select: "fullName avatar role" });
+
+    return res.status(200).json({ groups });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error while loading university group",
       error: error.message,
     });
   }
@@ -151,14 +201,20 @@ const deleteGroup = async (req, res) => {
       });
     }
 
-    if (group.owner.toString() !== req.user._id.toString()) {
+    if (!canModerate(req.user, group.owner)) {
       return res.status(403).json({
         message: "Only the group owner can delete this group",
       });
     }
 
-    // remove the group's posts too, otherwise they stay in the database forever
+    if (group.university) {
+      return res.status(400).json({
+        message: "Official university groups cannot be deleted",
+      });
+    }
+
     await GroupPost.deleteMany({ group: groupId });
+    await removeNotifications({ group: groupId });
     await Group.findByIdAndDelete(groupId);
 
     return res.status(200).json({
@@ -288,8 +344,8 @@ const getGroupById = async (req, res) => {
     const groupId = req.params.id;
 
     const group = await Group.findById(groupId)
-      .populate("owner", "fullName email avatar university fieldOfStudy")
-      .populate("members", "fullName email avatar university fieldOfStudy");
+      .populate("owner", "fullName avatar university fieldOfStudy studyLevel studyYear studySemester professorYears role")
+      .populate("members", "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears");
 
     if (!group) {
       return res.status(404).json({
@@ -307,7 +363,10 @@ const getGroupById = async (req, res) => {
       });
     }
 
-    return res.status(200).json(group);
+    const canJoin =
+      group.privacy === "public" && !isMember && (await canJoinUniversityGroup(req.user, group));
+
+    return res.status(200).json({ ...group.toObject(), canJoin });
   } catch (error) {
     return res.status(500).json({
       message: "Server error while loading group",
@@ -351,8 +410,8 @@ const removeGroupMember = async (req, res) => {
     await group.save();
 
     const updatedGroup = await Group.findById(id)
-      .populate("owner", "fullName email avatar university fieldOfStudy")
-      .populate("members", "fullName email avatar university fieldOfStudy");
+      .populate("owner", "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears")
+      .populate("members", "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears");
 
     return res.status(200).json({
       message: "Member removed successfully",
@@ -403,10 +462,11 @@ const addGroupMembers = async (req, res) => {
     });
 
     await group.save();
+    await restoreInviteNotifications(group._id, parsedMemberIds);
 
     const updatedGroup = await Group.findById(groupId)
-      .populate("owner", "fullName email avatar university fieldOfStudy")
-      .populate("members", "fullName email avatar university fieldOfStudy");
+      .populate("owner", "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears")
+      .populate("members", "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears");
 
     return res.status(200).json({
       message: "Members added successfully",
@@ -481,7 +541,7 @@ const createGroupPost = async (req, res) => {
 
     const populatedPost = await GroupPost.findById(post._id).populate(
       "author",
-      "fullName email avatar university fieldOfStudy",
+      "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears",
     );
 
     return res.status(201).json({
@@ -512,17 +572,17 @@ const getGroupPosts = async (req, res) => {
       (memberId) => memberId.toString() === req.user._id.toString(),
     );
 
-    if (!isMember) {
+    if (!isMember && !(isAdmin(req.user) && group.privacy === "public")) {
       return res.status(403).json({
         message: "Only group members can view posts",
       });
     }
 
     const posts = await GroupPost.find({ group: groupId })
-      .populate("author", "fullName email avatar university fieldOfStudy")
+      .populate("author", "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears")
       .populate(
         "comments.author",
-        "fullName email avatar university fieldOfStudy",
+        "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears",
       )
       .sort({ createdAt: -1 });
 
@@ -554,16 +614,14 @@ const deleteGroupPost = async (req, res) => {
       });
     }
 
-    const isGroupOwner = group.owner.toString() === req.user._id.toString();
-    const isPostAuthor = post.author.toString() === req.user._id.toString();
-
-    if (!isGroupOwner && !isPostAuthor) {
+    if (!canModerate(req.user, group.owner, post.author)) {
       return res.status(403).json({
         message: "You can delete only your own posts",
       });
     }
 
     await GroupPost.findByIdAndDelete(postId);
+    await removeNotifications({ groupPost: postId });
 
     return res.status(200).json({
       message: "Group post deleted successfully",
@@ -618,16 +676,15 @@ const toggleGroupPostLike = async (req, res) => {
       post.likedBy.push(req.user._id);
     }
 
-    // the number of likes is always the number of people who liked
     post.likes = post.likedBy.length;
 
     await post.save();
 
     const updatedPost = await GroupPost.findById(postId)
-      .populate("author", "fullName email avatar university fieldOfStudy")
+      .populate("author", "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears")
       .populate(
         "comments.author",
-        "fullName email avatar university fieldOfStudy",
+        "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears",
       );
 
     return res.status(200).json({
@@ -722,11 +779,19 @@ const addGroupPostComment = async (req, res) => {
       },
     );
 
+    await notify([{ recipient: updatedPostRaw.author, type: "group_post_comment" }], {
+      actor: req.user._id,
+      groupPost: updatedPostRaw._id,
+      group: group._id,
+      commentId: updatedPostRaw.comments.at(-1)?._id,
+      text,
+    });
+
     const updatedPost = await GroupPost.findById(updatedPostRaw._id)
-      .populate("author", "fullName email avatar university fieldOfStudy")
+      .populate("author", "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears")
       .populate(
         "comments.author",
-        "fullName email avatar university fieldOfStudy",
+        "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears",
       );
 
     return res.status(201).json({
@@ -768,11 +833,7 @@ const deleteGroupPostComment = async (req, res) => {
       });
     }
 
-    const isGroupOwner = group.owner.toString() === req.user._id.toString();
-    const isCommentAuthor =
-      comment.author.toString() === req.user._id.toString();
-
-    if (!isGroupOwner && !isCommentAuthor) {
+    if (!canModerate(req.user, group.owner, comment.author)) {
       return res.status(403).json({
         message: "You can delete only your own comments",
       });
@@ -788,12 +849,13 @@ const deleteGroupPostComment = async (req, res) => {
         commentsCount: -1,
       },
     });
+    await removeNotifications({ groupPost: postId, commentId });
 
     const updatedPost = await GroupPost.findById(postId)
-      .populate("author", "fullName email avatar university fieldOfStudy")
+      .populate("author", "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears")
       .populate(
         "comments.author",
-        "fullName email avatar university fieldOfStudy",
+        "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears",
       );
 
     return res.status(200).json({
@@ -1009,7 +1071,6 @@ const declineGroupInvite = async (req, res) => {
   }
 };
 
-// Join a public group directly (no invite needed)
 const joinPublicGroup = async (req, res) => {
   try {
     const group = await Group.findById(req.params.id);
@@ -1017,6 +1078,12 @@ const joinPublicGroup = async (req, res) => {
     if (!group || group.privacy !== "public") {
       return res.status(404).json({
         message: "Public group not found",
+      });
+    }
+
+    if (!(await canJoinUniversityGroup(req.user, group))) {
+      return res.status(403).json({
+        message: "Add this university to your profile to join its group",
       });
     }
 
@@ -1049,6 +1116,7 @@ module.exports = {
   createGroup,
   getMyGroups,
   getPublicGroups,
+  getMyUniversityGroups,
   joinPublicGroup,
   joinGroupByInvite,
   deleteGroup,

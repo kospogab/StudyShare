@@ -6,7 +6,7 @@ const groupSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      maxlength: 80,
+      maxlength: 200,
     },
 
     description: {
@@ -34,6 +34,12 @@ const groupSchema = new mongoose.Schema(
       type: String,
       unique: true,
       sparse: true,
+    },
+
+    university: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "University",
+      default: null,
     },
 
     owner: {
@@ -66,6 +72,11 @@ const groupSchema = new mongoose.Schema(
   {
     timestamps: true,
   },
+);
+
+groupSchema.index(
+  { university: 1 },
+  { unique: true, partialFilterExpression: { university: { $type: "objectId" } } },
 );
 
 module.exports = mongoose.model("Group", groupSchema);

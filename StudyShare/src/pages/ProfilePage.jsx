@@ -1,14 +1,13 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { API_URL } from "../config";
 import ProfileInfoTab from "../components/profile/ProfileInfoTab";
 import FriendsTab from "../components/profile/FriendsTab";
-import GroupsTab from "../components/profile/GroupsTab";
-import CreateGroupModal from "../components/profile/CreateGroupModal";
-import EditGroupModal from "../components/profile/EditGroupModal";
-import GroupActionModal from "../components/profile/GroupActionModal";
 import DeleteAccountModal from "../components/profile/DeleteAccountModal";
 import ConfirmModal from "../components/modals/ConfirmModal";
+import { normalizeStudyPlaces } from "../utils/studyPlaces";
+import { useT } from "../i18n/useLanguage";
+import { PiSignOut } from "react-icons/pi";
 
 function ProfilePage({
   user,
@@ -16,22 +15,30 @@ function ProfilePage({
   setUser,
   showToast,
   setActiveModal,
+  setLogoutModalOpen,
 }) {
+  const t = useT();
   const [searchParams] = useSearchParams();
 
   const [profileData, setProfileData] = useState({
     fullName: user?.fullName || "",
     university: user?.university || "",
+    extraUniversities: normalizeStudyPlaces(user?.extraUniversities),
     fieldOfStudy: user?.fieldOfStudy || "",
     specialization: user?.specialization || "",
+    studyLevel: user?.studyLevel || "",
     studyYear: user?.studyYear || "",
+    studySemester: user?.studySemester || "",
+    studyDuration: user?.studyDuration || "",
+    professorYears: user?.professorYears || 0,
+    bio: user?.bio || "",
     avatar: null,
   });
 
   const [activeProfileTab, setActiveProfileTab] = useState(() => {
     const tabFromUrl = searchParams.get("tab");
 
-    if (["profile", "friends", "groups"].includes(tabFromUrl)) {
+    if (["profile", "friends"].includes(tabFromUrl)) {
       return tabFromUrl;
     }
 
@@ -45,45 +52,11 @@ function ProfilePage({
   const [friendRequestsReceived, setFriendRequestsReceived] = useState([]);
   const [friendRequestsSent, setFriendRequestsSent] = useState([]);
 
-  const [groupActionModal, setGroupActionModal] = useState(null);
-  const [groupInvites, setGroupInvites] = useState([]);
-
   const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
   const [confirmRemoveFriendId, setConfirmRemoveFriendId] = useState(null);
 
   useEffect(() => {
-    if (!user?.id) {
-      return;
-    }
-
-    const fetchGroupInvites = async () => {
-      try {
-        const token = localStorage.getItem("studyshare_token");
-
-        const response = await fetch(
-          `${API_URL}/api/groups/invites/my`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        );
-
-        const data = await response.json();
-
-        if (response.ok) {
-          setGroupInvites(data);
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    };
-
-    fetchGroupInvites();
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (activeProfileTab !== "friends" || !user) {
+    if (!user) {
       return;
     }
 
@@ -115,264 +88,6 @@ function ProfilePage({
     fetchFriends();
   }, [activeProfileTab, user]);
 
-  const openEditGroupModal = (group) => {
-    setEditingGroup(group);
-
-    setEditGroupData({
-      name: group.name || "",
-      description: group.description || "",
-      privacy: group.privacy || "public",
-      avatar: null,
-    });
-
-    setEditGroupModalOpen(true);
-  };
-
-  const [groups, setGroups] = useState([]);
-  const [groupModalOpen, setGroupModalOpen] = useState(false);
-
-  const [newGroup, setNewGroup] = useState({
-    name: "",
-    description: "",
-    privacy: "public",
-    avatar: null,
-    selectedFriends: [],
-  });
-
-  const [editGroupModalOpen, setEditGroupModalOpen] = useState(false);
-
-  const [editingGroup, setEditingGroup] = useState(null);
-
-  const [editGroupData, setEditGroupData] = useState({
-    name: "",
-    description: "",
-    privacy: "public",
-    avatar: null,
-  });
-
-  useEffect(() => {
-    if (activeProfileTab !== "groups" || !user?.id) {
-      return;
-    }
-
-    const fetchGroups = async () => {
-      try {
-        const token = localStorage.getItem("studyshare_token");
-
-        const response = await fetch(`${API_URL}/api/groups/my`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        const invitesResponse = await fetch(
-          `${API_URL}/api/groups/invites/my`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        );
-
-        const invitesData = await invitesResponse.json();
-
-        if (invitesResponse.ok) {
-          setGroupInvites(invitesData);
-        }
-
-        const data = await response.json();
-
-        if (response.ok) {
-          setGroups(data);
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    };
-
-    fetchGroups();
-  }, [activeProfileTab, user?.id]);
-
-  const handleLeaveGroup = async (groupId) => {
-    try {
-      const token = localStorage.getItem("studyshare_token");
-
-      const response = await fetch(
-        `${API_URL}/api/groups/${groupId}/leave`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        showToast(data.message || "Group leave failed", "error");
-        return;
-      }
-
-      setGroups((prevGroups) =>
-        prevGroups.filter((group) => group._id !== groupId),
-      );
-
-      showToast("You left the group successfully!");
-    } catch (error) {
-      console.error(error);
-      showToast(
-        "Server connection error. Check if backend is running.",
-        "error",
-      );
-    }
-  };
-
-  const handleDeleteGroup = async (groupId) => {
-    try {
-      const token = localStorage.getItem("studyshare_token");
-
-      const response = await fetch(
-        `${API_URL}/api/groups/${groupId}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        showToast(data.message || "Group delete failed", "error");
-        return;
-      }
-
-      setGroups((prevGroups) =>
-        prevGroups.filter((group) => group._id !== groupId),
-      );
-
-      showToast("Group deleted successfully!");
-    } catch (error) {
-      console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
-    }
-  };
-
-  const handleUpdateGroup = async (event) => {
-    event.preventDefault();
-
-    if (!editingGroup) {
-      return;
-    }
-
-    if (!editGroupData.name.trim()) {
-      showToast("Group name is required.", "error");
-      return;
-    }
-
-    try {
-      const token = localStorage.getItem("studyshare_token");
-
-      const formData = new FormData();
-      formData.append("name", editGroupData.name);
-      formData.append("description", editGroupData.description);
-      formData.append("privacy", editGroupData.privacy);
-
-      if (editGroupData.avatar) {
-        formData.append("avatar", editGroupData.avatar);
-      }
-
-      const response = await fetch(
-        `${API_URL}/api/groups/${editingGroup._id}`,
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        showToast(data.message || "Group update failed", "error");
-        return;
-      }
-
-      setGroups((prevGroups) =>
-        prevGroups.map((group) =>
-          group._id === data.group._id ? data.group : group,
-        ),
-      );
-
-      setEditGroupModalOpen(false);
-      setEditingGroup(null);
-
-      showToast("Group updated successfully!");
-    } catch (error) {
-      console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
-    }
-  };
-
-  const handleCreateGroup = async (event) => {
-    event.preventDefault();
-
-    if (!newGroup.name.trim()) {
-      showToast("Group name is required.", "error");
-      return;
-    }
-
-    try {
-      const token = localStorage.getItem("studyshare_token");
-
-      const formData = new FormData();
-      formData.append("name", newGroup.name);
-      formData.append("description", newGroup.description);
-      formData.append("privacy", newGroup.privacy);
-      formData.append("invitedUsers", JSON.stringify(newGroup.selectedFriends));
-
-      if (newGroup.avatar) {
-        formData.append("avatar", newGroup.avatar);
-      }
-
-      const response = await fetch(`${API_URL}/api/groups`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        body: formData,
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        showToast(data.message || "Group create failed", "error");
-        return;
-      }
-
-      setGroups((prevGroups) => [data.group, ...prevGroups]);
-
-      setNewGroup({
-        name: "",
-        description: "",
-        privacy: "public",
-        avatar: null,
-        selectedFriends: [],
-      });
-
-      setGroupModalOpen(false);
-
-      showToast("Group created successfully!", "success");
-    } catch (error) {
-      console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
-    }
-  };
-
   const handleAcceptFriendRequest = async (senderId) => {
     try {
       const token = localStorage.getItem("studyshare_token");
@@ -390,7 +105,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Accept request failed", "error");
+        showToast(data.message || t("profile.toasts.acceptFailed"), "error");
         return;
       }
 
@@ -398,15 +113,14 @@ function ProfilePage({
       setFriendRequestsReceived(data.friendRequestsReceived || []);
       setFriendRequestsSent(data.friendRequestsSent || []);
 
-      showToast("Friend request accepted!", "success");
-      refreshNotifications?.(); // keep the bell counter in sync
+      showToast(t("profile.toasts.accepted"), "success");
+      refreshNotifications?.();
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
-  // the "Remove" button only opens the confirmation window
   const handleRemoveFriend = (friendId) => setConfirmRemoveFriendId(friendId);
 
   const removeFriend = async (friendId) => {
@@ -428,7 +142,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Friend remove failed", "error");
+        showToast(data.message || t("profile.toasts.removeFailed"), "error");
         return;
       }
 
@@ -436,10 +150,10 @@ function ProfilePage({
       setFriendRequestsReceived(data.friendRequestsReceived || []);
       setFriendRequestsSent(data.friendRequestsSent || []);
 
-      showToast("Friend removed successfully!");
+      showToast(t("profile.toasts.removed"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -460,7 +174,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Decline request failed", "error");
+        showToast(data.message || t("profile.toasts.declineFailed"), "error");
         return;
       }
 
@@ -468,20 +182,24 @@ function ProfilePage({
       setFriendRequestsReceived(data.friendRequestsReceived || []);
       setFriendRequestsSent(data.friendRequestsSent || []);
 
-      showToast("Friend request declined.", "success");
-      refreshNotifications?.(); // keep the bell counter in sync
+      showToast(t("profile.toasts.declined"), "success");
+      refreshNotifications?.();
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
+
+  if (searchParams.get("tab") === "groups") {
+    return <Navigate to="/groups" replace />;
+  }
 
   if (!user) {
     return (
       <section className="profile-page">
         <div className="profile-card">
-          <h1>Profile</h1>
-          <p>You need to log in to view and edit your profile.</p>
+          <h1>{t("profile.title")}</h1>
+          <p>{t("profile.loginText")}</p>
 
           <button
             type="button"
@@ -490,7 +208,7 @@ function ProfilePage({
               setActiveModal("login");
             }}
           >
-            Log in
+            {t("common.logIn")}
           </button>
         </div>
       </section>
@@ -501,7 +219,7 @@ function ProfilePage({
     event.preventDefault();
 
     if (!profileData.fullName.trim()) {
-      showToast("Full name is required.", "error");
+      showToast(t("profile.toasts.nameRequired"), "error");
       return;
     }
 
@@ -512,9 +230,20 @@ function ProfilePage({
 
       formData.append("fullName", profileData.fullName);
       formData.append("university", profileData.university);
+      formData.append(
+        "extraUniversities",
+        JSON.stringify(
+          profileData.university ? profileData.extraUniversities.filter((place) => place.name) : [],
+        ),
+      );
       formData.append("fieldOfStudy", profileData.fieldOfStudy);
       formData.append("specialization", profileData.specialization);
+      formData.append("studyLevel", profileData.studyLevel);
       formData.append("studyYear", profileData.studyYear);
+      formData.append("studySemester", profileData.studySemester);
+      formData.append("studyDuration", profileData.studyDuration);
+      formData.append("professorYears", String(profileData.professorYears || 0));
+      formData.append("bio", profileData.bio.trim());
 
       if (profileData.avatar) {
         formData.append("avatar", profileData.avatar);
@@ -531,7 +260,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Profile update failed", "error");
+        showToast(data.message || t("app.profileUpdateFailed"), "error");
         return;
       }
 
@@ -542,16 +271,22 @@ function ProfilePage({
         ...prevData,
         fullName: data.user.fullName || "",
         university: data.user.university || "",
+        extraUniversities: normalizeStudyPlaces(data.user.extraUniversities),
         fieldOfStudy: data.user.fieldOfStudy || "",
         specialization: data.user.specialization || "",
+        studyLevel: data.user.studyLevel || "",
         studyYear: data.user.studyYear || "",
+        studySemester: data.user.studySemester || "",
+        studyDuration: data.user.studyDuration || "",
+        professorYears: data.user.professorYears || 0,
+        bio: data.user.bio || "",
         avatar: null,
       }));
 
-      showToast("Profile updated successfully!");
+      showToast(t("profile.toasts.updated"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -602,7 +337,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Friend request failed", "error");
+        showToast(data.message || t("profile.toasts.requestFailed"), "error");
         return;
       }
 
@@ -610,10 +345,10 @@ function ProfilePage({
       setFriendRequestsSent(data.friendRequestsSent || []);
       setFriendRequestsReceived(data.friendRequestsReceived || []);
 
-      showToast("Friend request sent!");
+      showToast(t("profile.toasts.requestSent"));
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -631,7 +366,7 @@ function ProfilePage({
       const data = await response.json();
 
       if (!response.ok) {
-        showToast(data.message || "Account delete failed", "error");
+        showToast(data.message || t("profile.toasts.deleteFailed"), "error");
         return;
       }
 
@@ -641,112 +376,12 @@ function ProfilePage({
       setUser(null);
       setDeleteAccountModalOpen(false);
 
-      showToast("Account deleted successfully!");
+      showToast(t("profile.toasts.deleted"));
 
       window.location.href = "/";
     } catch (error) {
       console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
-    }
-  };
-
-  const handleAcceptGroupInvite = async (groupId) => {
-    try {
-      const token = localStorage.getItem("studyshare_token");
-
-      const response = await fetch(
-        `${API_URL}/api/groups/${groupId}/invites/accept`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        showToast(data.message || "Accept group invite failed", "error");
-        return;
-      }
-
-      setGroupInvites((prevInvites) =>
-        prevInvites.filter((group) => group._id !== groupId),
-      );
-
-      if (data.group) {
-        setGroups((prevGroups) => {
-          const alreadyExists = prevGroups.some(
-            (group) => group._id === data.group._id,
-          );
-
-          if (alreadyExists) {
-            return prevGroups;
-          }
-
-          return [data.group, ...prevGroups];
-        });
-      }
-
-      showToast("Group invite accepted!");
-      refreshNotifications?.(); // keep the bell counter in sync
-    } catch (error) {
-      console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
-    }
-  };
-
-  const handleDeclineGroupInvite = async (groupId) => {
-    try {
-      const token = localStorage.getItem("studyshare_token");
-
-      const response = await fetch(
-        `${API_URL}/api/groups/${groupId}/invites/decline`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        showToast(data.message || "Decline group invite failed", "error");
-        return;
-      }
-
-      setGroupInvites((prevInvites) =>
-        prevInvites.filter((group) => group._id !== groupId),
-      );
-
-      showToast("Group invite declined.");
-      refreshNotifications?.(); // keep the bell counter in sync
-    } catch (error) {
-      console.error(error);
-      showToast("Server connection error. Check if backend is running.", "error");
-    }
-  };
-
-  const loadFriendsForGroupCreate = async () => {
-    try {
-      const token = localStorage.getItem("studyshare_token");
-
-      const response = await fetch(`${API_URL}/api/users/friends`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setFriends(data.friends || []);
-      }
-    } catch (error) {
-      console.error(error);
+      showToast(t("common.connectionError"), "error");
     }
   };
 
@@ -758,21 +393,35 @@ function ProfilePage({
             {profileData.avatar ? (
               <img
                 src={URL.createObjectURL(profileData.avatar)}
-                alt="Avatar preview"
+                alt={t("profile.avatarPreview")}
               />
             ) : user?.avatar?.filePath ? (
               <img
                 src={`${API_URL}${user.avatar.filePath}`}
-                alt="User avatar"
+                alt={t("common.userAvatar")}
               />
             ) : (
               <span>{user.fullName?.[0] || "S"}</span>
             )}
           </div>
 
-          <div>
-            <h1>My profile</h1>
-            <p>Manage your StudyShare account information.</p>
+          <div className="profile-header-text">
+            <h1>{t("profile.myProfile")}</h1>
+            <p>{t("profile.manage")}</p>
+          </div>
+
+          <div className="profile-header-actions">
+            <Link to={`/users/${user.id}`} className="profile-public-link">
+              {t("profile.viewPublic")}
+            </Link>
+            <button
+              type="button"
+              className="profile-logout-btn"
+              onClick={() => setLogoutModalOpen(true)}
+            >
+              <PiSignOut />
+              {t("common.logOut")}
+            </button>
           </div>
         </div>
 
@@ -782,7 +431,7 @@ function ProfilePage({
             onClick={() => setActiveProfileTab("profile")}
             type="button"
           >
-            Profile
+            {t("profile.tabProfile")}
           </button>
 
           <button
@@ -790,7 +439,7 @@ function ProfilePage({
             onClick={() => setActiveProfileTab("friends")}
             type="button"
           >
-            Friends
+            {t("profile.tabFriends")}
             {friendRequestsReceived.length > 0 && (
               <span className="profile-tab-badge">
                 {friendRequestsReceived.length}
@@ -798,16 +447,6 @@ function ProfilePage({
             )}
           </button>
 
-          <button
-            className={activeProfileTab === "groups" ? "active" : ""}
-            onClick={() => setActiveProfileTab("groups")}
-            type="button"
-          >
-            Groups
-            {groupInvites.length > 0 && (
-              <span className="profile-tab-badge">{groupInvites.length}</span>
-            )}
-          </button>
         </div>
 
         {activeProfileTab === "profile" && (
@@ -835,55 +474,13 @@ function ProfilePage({
           />
         )}
 
-        {activeProfileTab === "groups" && (
-          <GroupsTab
-            user={user}
-            showToast={showToast}
-            setGroupActionModal={setGroupActionModal}
-            groupInvites={groupInvites}
-            openEditGroupModal={openEditGroupModal}
-            groups={groups}
-            setGroupModalOpen={setGroupModalOpen}
-            handleAcceptGroupInvite={handleAcceptGroupInvite}
-            handleDeclineGroupInvite={handleDeclineGroupInvite}
-            loadFriendsForGroupCreate={loadFriendsForGroupCreate}
-          />
-        )}
       </div>
-      {groupModalOpen && (
-        <CreateGroupModal
-          friends={friends}
-          setGroupModalOpen={setGroupModalOpen}
-          newGroup={newGroup}
-          setNewGroup={setNewGroup}
-          handleCreateGroup={handleCreateGroup}
-        />
-      )}
-
-      {editGroupModalOpen && (
-        <EditGroupModal
-          setEditGroupModalOpen={setEditGroupModalOpen}
-          setEditingGroup={setEditingGroup}
-          editGroupData={editGroupData}
-          setEditGroupData={setEditGroupData}
-          handleUpdateGroup={handleUpdateGroup}
-        />
-      )}
-
-      {groupActionModal && (
-        <GroupActionModal
-          groupActionModal={groupActionModal}
-          setGroupActionModal={setGroupActionModal}
-          handleLeaveGroup={handleLeaveGroup}
-          handleDeleteGroup={handleDeleteGroup}
-        />
-      )}
 
       {confirmRemoveFriendId && (
         <ConfirmModal
-          title="Remove friend?"
-          message="You can send a new friend request later."
-          confirmLabel="Remove"
+          title={t("profile.removeFriendTitle")}
+          message={t("profile.removeFriendText")}
+          confirmLabel={t("profile.remove")}
           onCancel={() => setConfirmRemoveFriendId(null)}
           onConfirm={() => removeFriend(confirmRemoveFriendId)}
         />

@@ -1,6 +1,5 @@
 import { API_URL } from "../config";
 
-// Round user picture: uploaded avatar if there is one, otherwise the first letter of the name.
 function Avatar({ user, size = 36, className = "" }) {
   const name = user?.fullName || "Student";
   const style = { width: size, height: size, fontSize: Math.round(size * 0.42) };

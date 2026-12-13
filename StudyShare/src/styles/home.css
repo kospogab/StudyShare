@@ -1,5 +1,3 @@
-/* ===== Home page: clickable cards and real "Recent resources" ===== */
-
 .search-box {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -21,7 +19,6 @@
   transform: scale(0.98);
 }
 
-/* steps in "How StudyShare works" are links now */
 .step {
   border-radius: 12px;
   transition: background 0.15s ease;
@@ -49,7 +46,6 @@
   color: var(--accent-text);
 }
 
-/* info cards (not links), only a soft lift on hover */
 .feature-card {
   color: var(--text);
   border: 1px solid transparent;

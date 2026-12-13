@@ -1,14 +1,33 @@
+const mongoose = require("mongoose");
 const User = require("../models/User");
 
 const Post = require("../models/Post");
 const Group = require("../models/Group");
 const GroupPost = require("../models/GroupPost");
-const { validateUniversity } = require("../services/universityLookup");
+const { validateUniversity, validateExtraUniversities } = require("../services/universityLookup");
+const { findUniversityGroups, universitiesOf } = require("../services/universityGroups");
+const { normalizeStudy } = require("../services/studyLevels");
+const { isAdmin } = require("../services/permissions");
+const { removeNotifications } = require("../services/notifications");
+
+const BIO_MAX_LENGTH = 300;
+const RECENT_POSTS_LIMIT = 5;
 
 const updateProfile = async (req, res) => {
   try {
-    const { fullName, university, fieldOfStudy, specialization, studyYear } =
-      req.body;
+    const {
+      fullName,
+      university,
+      extraUniversities,
+      fieldOfStudy,
+      specialization,
+      studyLevel,
+      studyYear,
+      studySemester,
+      studyDuration,
+      professorYears,
+      bio,
+    } = req.body;
 
     const user = await User.findById(req.user._id);
 
@@ -22,16 +41,29 @@ const updateProfile = async (req, res) => {
       user.fullName = fullName;
     }
 
-    // only universities from the official register can be saved
-    const universityCheck = await validateUniversity(university);
+    const universityCheck = await validateUniversity(university, req.user);
 
     if (!universityCheck.ok) {
       return res.status(400).json({ message: universityCheck.message });
     }
 
+    const previousUniversities = universitiesOf(user);
+
     if (universityCheck.value !== undefined) {
       user.university = universityCheck.value;
     }
+
+    const extraCheck = await validateExtraUniversities(
+      extraUniversities === undefined ? user.extraUniversities : extraUniversities,
+      user.university,
+      req.user,
+    );
+
+    if (!extraCheck.ok) {
+      return res.status(400).json({ message: extraCheck.message });
+    }
+
+    user.extraUniversities = user.university ? extraCheck.value : [];
 
     if (fieldOfStudy !== undefined) {
       user.fieldOfStudy = fieldOfStudy;
@@ -41,8 +73,30 @@ const updateProfile = async (req, res) => {
       user.specialization = specialization;
     }
 
-    if (studyYear !== undefined) {
-      user.studyYear = studyYear;
+    if (
+      studyLevel !== undefined ||
+      studyYear !== undefined ||
+      studySemester !== undefined ||
+      studyDuration !== undefined ||
+      professorYears !== undefined
+    ) {
+      Object.assign(
+        user,
+        normalizeStudy(
+          studyLevel === undefined ? user.studyLevel : studyLevel,
+          studyYear === undefined ? user.studyYear : studyYear,
+          studySemester === undefined ? user.studySemester : studySemester,
+          studyDuration === undefined ? user.studyDuration : studyDuration,
+          {
+            isAdmin: isAdmin(req.user),
+            professorYears: professorYears === undefined ? user.professorYears : professorYears,
+          },
+        ),
+      );
+    }
+
+    if (bio !== undefined) {
+      user.bio = String(bio).trim().slice(0, BIO_MAX_LENGTH);
     }
 
     if (req.file) {
@@ -57,6 +111,17 @@ const updateProfile = async (req, res) => {
 
     const updatedUser = await user.save();
 
+    const currentUniversities = universitiesOf(updatedUser);
+    const droppedUniversities = previousUniversities.filter((name) => !currentUniversities.includes(name));
+    const droppedGroups = await findUniversityGroups(droppedUniversities);
+
+    if (droppedGroups.length > 0) {
+      await Group.updateMany(
+        { _id: { $in: droppedGroups.map((group) => group._id) } },
+        { $pull: { members: updatedUser._id } },
+      );
+    }
+
     return res.status(200).json({
       message: "Profile updated successfully",
       user: {
@@ -64,9 +129,15 @@ const updateProfile = async (req, res) => {
         fullName: updatedUser.fullName,
         email: updatedUser.email,
         university: updatedUser.university,
+        extraUniversities: updatedUser.extraUniversities,
         fieldOfStudy: updatedUser.fieldOfStudy,
         specialization: updatedUser.specialization,
+        studyLevel: updatedUser.studyLevel,
         studyYear: updatedUser.studyYear,
+        studySemester: updatedUser.studySemester,
+        studyDuration: updatedUser.studyDuration,
+        professorYears: updatedUser.professorYears,
+        bio: updatedUser.bio,
         avatar: updatedUser.avatar,
         role: updatedUser.role,
         savedPosts: updatedUser.savedPosts,
@@ -75,6 +146,102 @@ const updateProfile = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       message: "Server error during profile update",
+      error: error.message,
+    });
+  }
+};
+
+const getPublicProfile = async (req, res) => {
+  try {
+    const profileId = req.params.id;
+
+    if (!mongoose.isValidObjectId(profileId)) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const profile = await User.findById(profileId)
+      .select(
+        "fullName avatar bio university extraUniversities fieldOfStudy specialization studyLevel studyYear studySemester professorYears studyDuration role createdAt friends friendRequestsReceived friendRequestsSent",
+      )
+      .lean();
+
+    if (!profile) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const viewerId = req.user._id.toString();
+    const includesViewer = (list) => (list || []).some((id) => id.toString() === viewerId);
+
+    let friendship = "none";
+    if (profileId === viewerId) friendship = "self";
+    else if (includesViewer(profile.friends)) friendship = "friends";
+    else if (includesViewer(profile.friendRequestsReceived)) friendship = "sent";
+    else if (includesViewer(profile.friendRequestsSent)) friendship = "received";
+
+    const viewerFriends = new Set((req.user.friends || []).map((id) => id.toString()));
+    const mutualFriends =
+      friendship === "self" ? 0 : (profile.friends || []).filter((id) => viewerFriends.has(id.toString())).length;
+
+    const [posts, postsCount, groups] = await Promise.all([
+      Post.find({ author: profileId })
+        .sort({ createdAt: -1 })
+        .limit(RECENT_POSTS_LIMIT)
+        .select("title category createdAt likes comments.replies._id")
+        .lean(),
+      Post.countDocuments({ author: profileId }),
+      Group.find({ members: profileId, privacy: "public" })
+        .sort({ university: -1, createdAt: -1 })
+        .select("name avatar university members")
+        .lean(),
+    ]);
+
+    return res.status(200).json({
+      user: {
+        _id: profile._id,
+        fullName: profile.fullName,
+        avatar: profile.avatar,
+        bio: profile.bio || "",
+        university: profile.university,
+        extraUniversities: profile.extraUniversities || [],
+        fieldOfStudy: profile.fieldOfStudy,
+        specialization: profile.specialization,
+        studyLevel: profile.studyLevel,
+        studyYear: profile.studyYear,
+        studySemester: profile.studySemester,
+        studyDuration: profile.studyDuration,
+        professorYears: profile.professorYears,
+        role: profile.role,
+        createdAt: profile.createdAt,
+      },
+      friendship,
+      stats: {
+        posts: postsCount,
+        friends: (profile.friends || []).length,
+        groups: groups.length,
+        mutualFriends,
+      },
+      posts: posts.map((post) => ({
+        _id: post._id,
+        title: post.title,
+        category: post.category,
+        createdAt: post.createdAt,
+        likes: post.likes || 0,
+        commentsCount: (post.comments || []).reduce(
+          (sum, comment) => sum + 1 + (comment.replies || []).length,
+          0,
+        ),
+      })),
+      groups: groups.map((group) => ({
+        _id: group._id,
+        name: group.name,
+        avatar: group.avatar,
+        official: Boolean(group.university),
+        membersCount: (group.members || []).length,
+      })),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Server error while loading profile",
       error: error.message,
     });
   }
@@ -91,7 +258,7 @@ const searchUsers = async (req, res) => {
     const users = await User.find({
       _id: { $ne: req.user._id },
       fullName: { $regex: query, $options: "i" },
-    }).select("fullName email university fieldOfStudy avatar");
+    }).select("fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar");
 
     return res.status(200).json(users);
   } catch (error) {
@@ -144,19 +311,22 @@ const sendFriendRequest = async (req, res) => {
 
     sender.friendRequestsSent.push(receiverId);
     receiver.friendRequestsReceived.push(senderId);
+    receiver.dismissedFriendRequests = (receiver.dismissedFriendRequests || []).filter(
+      (id) => id.toString() !== senderId.toString(),
+    );
 
     await sender.save();
     await receiver.save();
 
     const updatedSender = await User.findById(senderId)
-      .populate("friends", "fullName email university fieldOfStudy avatar")
+      .populate("friends", "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar")
       .populate(
         "friendRequestsSent",
-        "fullName email university fieldOfStudy avatar",
+        "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
       )
       .populate(
         "friendRequestsReceived",
-        "fullName email university fieldOfStudy avatar",
+        "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
       );
 
     return res.status(200).json({
@@ -217,14 +387,14 @@ const acceptFriendRequest = async (req, res) => {
     await sender.save();
 
     const updatedReceiver = await User.findById(receiverId)
-      .populate("friends", "fullName email university fieldOfStudy avatar")
+      .populate("friends", "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar")
       .populate(
         "friendRequestsReceived",
-        "fullName email university fieldOfStudy avatar",
+        "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
       )
       .populate(
         "friendRequestsSent",
-        "fullName email university fieldOfStudy avatar",
+        "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
       );
 
     return res.status(200).json({
@@ -267,14 +437,14 @@ const declineFriendRequest = async (req, res) => {
     await sender.save();
 
     const updatedReceiver = await User.findById(receiverId)
-      .populate("friends", "fullName email university fieldOfStudy avatar")
+      .populate("friends", "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar")
       .populate(
         "friendRequestsReceived",
-        "fullName email university fieldOfStudy avatar",
+        "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
       )
       .populate(
         "friendRequestsSent",
-        "fullName email university fieldOfStudy avatar",
+        "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
       );
 
     return res.status(200).json({
@@ -294,14 +464,14 @@ const declineFriendRequest = async (req, res) => {
 const getFriends = async (req, res) => {
   try {
     const user = await User.findById(req.user._id)
-      .populate("friends", "fullName email university fieldOfStudy avatar")
+      .populate("friends", "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar")
       .populate(
         "friendRequestsReceived",
-        "fullName email university fieldOfStudy avatar",
+        "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
       )
       .populate(
         "friendRequestsSent",
-        "fullName email university fieldOfStudy avatar",
+        "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
       );
 
     return res.status(200).json({
@@ -338,14 +508,14 @@ const removeFriend = async (req, res) => {
     await friend.save();
 
     const updatedUser = await User.findById(userId)
-      .populate("friends", "fullName email university fieldOfStudy avatar")
+      .populate("friends", "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar")
       .populate(
         "friendRequestsReceived",
-        "fullName email university fieldOfStudy avatar",
+        "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
       )
       .populate(
         "friendRequestsSent",
-        "fullName email university fieldOfStudy avatar",
+        "fullName email university fieldOfStudy studyLevel studyYear studySemester professorYears avatar",
       );
 
     return res.status(200).json({
@@ -366,8 +536,10 @@ const deleteAccount = async (req, res) => {
   try {
     const userId = req.user._id.toString();
 
-    // remove this user only from users who actually have them as friend / request
-    // (so updatedAt of other users does not change)
+    if (req.user.role === "admin") {
+      return res.status(400).json({ message: "The StudyShare admin account cannot be deleted" });
+    }
+
     await User.updateMany(
       {
         $or: [
@@ -385,7 +557,6 @@ const deleteAccount = async (req, res) => {
       }
     );
 
-    // groups owned by this user are deleted together with their posts
     const ownedGroups = await Group.find({ owner: userId }).select("_id");
     const ownedGroupIds = ownedGroups.map((group) => group._id);
 
@@ -411,7 +582,6 @@ const deleteAccount = async (req, res) => {
       }
     );
 
-    // the user's own posts in Community (and remove them from other users' saved posts)
     const ownPosts = await Post.find({ author: userId }).select("_id");
     const ownPostIds = ownPosts.map((post) => post._id);
 
@@ -421,6 +591,7 @@ const deleteAccount = async (req, res) => {
     );
     await Post.deleteMany({ _id: { $in: ownPostIds } });
 
+    await removeNotifications({ $or: [{ recipient: userId }, { actor: userId }] });
     await User.findByIdAndDelete(userId);
 
     return res.status(200).json({
@@ -439,11 +610,11 @@ const getFriendRequests = async (req, res) => {
     const user = await User.findById(req.user._id)
       .populate(
         "friendRequestsReceived",
-        "fullName email avatar university fieldOfStudy"
+        "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears"
       )
       .populate(
         "friendRequestsSent",
-        "fullName email avatar university fieldOfStudy"
+        "fullName email avatar university fieldOfStudy studyLevel studyYear studySemester professorYears"
       );
 
     if (!user) {
@@ -474,4 +645,5 @@ module.exports = {
   removeFriend,
   deleteAccount,
   getFriendRequests,
+  getPublicProfile,
 };
